@@ -63,7 +63,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
   }
 
   Widget _buildContent(BuildContext context, TransactionDetailModel tx) {
-    final bool isCompleted = tx.status.toLowerCase() == 'completed';
+    final bool isClosedOrInactive = tx.isClosedOrInactive;
 
     return Column(
       children: [
@@ -71,7 +71,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.only(top: 16),
-            child: _buildBody(context, tx, isCompleted),
+            child: _buildBody(context, tx, isClosedOrInactive),
           ),
         ),
       ],
@@ -98,59 +98,53 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
       child: SafeArea(
         bottom: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          child: Stack(
-            alignment: Alignment.center,
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+          child: Row(
             children: [
-              // Tombol Kembali di kiri
-              Align(
-                alignment: Alignment.centerLeft,
-                child: GestureDetector(
-                  onTap: () => Navigator.pop(context),
-                  behavior: HitTestBehavior.opaque,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.25),
-                        width: 1,
-                      ),
+              // Tombol Kembali di kiri (hanya icon agar bersih dan ringkas)
+              GestureDetector(
+                onTap: () => Navigator.pop(context),
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.18),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.25),
+                      width: 1,
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.arrow_back_ios_new_rounded,
-                          color: Colors.white,
-                          size: 14,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Kembali',
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.95),
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
+                  ),
+                  child: const Icon(
+                    Icons.arrow_back_ios_new_rounded,
+                    color: Colors.white,
+                    size: 16,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+
+              // Judul selalu berada di tengah ruang tersisa dan tidak bertabrakan
+              const Expanded(
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'Detail Transaksi Gadai',
+                      maxLines: 1,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 0.2,
+                      ),
                     ),
                   ),
                 ),
               ),
-
-              // Judul Detail Transaksi Gadai di tengah sejajar dengan tombol Kembali
-              const Text(
-                'Detail Transaksi Gadai',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 16.5,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.2,
-                ),
-              ),
+              const SizedBox(width: 44),
             ],
           ),
         ),
@@ -158,18 +152,24 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
     );
   }
 
-  Widget _buildBody(BuildContext context, TransactionDetailModel tx, bool isCompleted) {
+  Widget _buildBody(BuildContext context, TransactionDetailModel tx, bool isClosedOrInactive) {
+    final bool hasUrgentAlert = !tx.isVoidOrCancelled &&
+        (tx.isAuctioned || tx.isAuctionReady || tx.isOverdue || tx.isDueSoonH3);
+
     return Column(
       children: [
-        // Kartu Baru: Ringkasan Transaksi, No. Akad, Agunan & Pinjaman
+        // Kartu Ringkasan: No. Akad, Status, Nama Barang, Pinjaman & Cabang
         _buildTransactionSummaryCard(tx),
         const SizedBox(height: 14),
 
-        // Urgent Alert Banner
-        _buildUrgentStatusBanner(tx),
-
-        // Due Date Card
-        if (!isCompleted) ...[
+        // Info Transaksi Dibatalkan / VOID (tanpa peringatan jatuh tempo palsu)
+        if (tx.isVoidOrCancelled) ...[
+          _buildVoidStatusBanner(tx),
+        ] else if (hasUrgentAlert) ...[
+          // Satu banner status jatuh tempo / siap lelang / H-3 terpadu (tidak ganda)
+          _buildUrgentStatusBanner(tx),
+        ] else if (!isClosedOrInactive) ...[
+          // Kartu jadwal jatuh tempo standar untuk transaksi aktif normal
           _buildDueDateCard(tx),
           const SizedBox(height: 14),
         ],
@@ -187,7 +187,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
         const SizedBox(height: 14),
 
         // Barcode
-        if (tx.barcode != null) ...[
+        if (tx.barcode != null && tx.barcode!.isNotEmpty) ...[
           _buildBarcodeSection(tx),
           const SizedBox(height: 14),
         ],
@@ -198,11 +198,61 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
           const SizedBox(height: 14),
         ],
 
-        // Action Buttons
-        if (!isCompleted) _buildActions(tx),
+        // Action Buttons (hanya tampil jika transaksi masih aktif / belum selesai/void)
+        if (!isClosedOrInactive) _buildActions(tx),
 
         const SizedBox(height: 32),
       ],
+    );
+  }
+
+  Widget _buildVoidStatusBanner(TransactionDetailModel tx) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: const BoxDecoration(
+              color: Color(0xFFE2E8F0),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.cancel_outlined, color: Color(0xFF475569), size: 20),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'TRANSAKSI ${tx.displayStatusLabel.toUpperCase()}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF334155),
+                  ),
+                ),
+                const SizedBox(height: 3),
+                const Text(
+                  'Transaksi gadai ini telah dibatalkan (VOID) dan tidak memiliki kewajiban pelunasan maupun jatuh tempo.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.4,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -231,45 +281,51 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              GestureDetector(
-                onTap: () {
-                  Clipboard.setData(ClipboardData(text: akadNumber));
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Nomor Akad disalin'),
-                      duration: Duration(seconds: 1),
+              Flexible(
+                child: GestureDetector(
+                  onTap: () {
+                    Clipboard.setData(ClipboardData(text: akadNumber));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Nomor Akad disalin'),
+                        duration: Duration(seconds: 1),
+                      ),
+                    );
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFFCBD5E1)),
                     ),
-                  );
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFCBD5E1)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'No. Akad: $akadNumber',
-                        style: const TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF334155),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            'No. Akad: $akadNumber',
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF334155),
+                            ),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 6),
-                      const Icon(
-                        Icons.copy_rounded,
-                        size: 13,
-                        color: Color(0xFF64748B),
-                      ),
-                    ],
+                        const SizedBox(width: 6),
+                        const Icon(
+                          Icons.copy_rounded,
+                          size: 13,
+                          color: Color(0xFF64748B),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
+              const SizedBox(width: 8),
               StatusBadge.fromString(tx.status),
             ],
           ),
@@ -296,6 +352,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
             children: [
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   const Text(
                     'Pinjaman Pokok',
@@ -317,34 +374,42 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                   ),
                 ],
               ),
-              if (tx.branchName != null && tx.branchName!.isNotEmpty)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.storefront_outlined,
-                        size: 14,
-                        color: Color(0xFF64748B),
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        tx.branchName!,
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF475569),
+              if (tx.branchName != null && tx.branchName!.isNotEmpty) ...[
+                const SizedBox(width: 12),
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.storefront_outlined,
+                          size: 14,
+                          color: Color(0xFF64748B),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            tx.branchName!,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF475569),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
+              ],
             ],
           ),
         ],
@@ -684,7 +749,8 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
   }
 
   Widget _buildUrgentStatusBanner(TransactionDetailModel tx) {
-    if (!tx.isAuctioned && !tx.isAuctionReady && !tx.isOverdue && !tx.isDueSoonH3) {
+    if (tx.isVoidOrCancelled ||
+        (!tx.isAuctioned && !tx.isAuctionReady && !tx.isOverdue && !tx.isDueSoonH3)) {
       return const SizedBox.shrink();
     }
 
@@ -694,46 +760,50 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
     IconData icon;
     String title;
     String message;
+    String badgeLabel;
 
     if (tx.isAuctioned) {
       bgColor = const Color(0xFF1E293B);
       borderColor = const Color(0xFF475569);
       iconColor = const Color(0xFFF87171);
       icon = Icons.gavel_rounded;
-      title = 'STATUS: BARANG AGUNAN MASUK LELANG';
+      title = 'BARANG AGUNAN MASUK LELANG';
+      badgeLabel = 'DILELANG';
       message =
-          'Masa toleransi pelunasan telah berakhir. Barang agunan #${tx.transactionCode} (${tx.collateralName}) telah diproses ke tahap lelang resmi perusahaan.';
+          'Masa toleransi pelunasan telah berakhir. Barang agunan ${tx.collateralName} telah diproses ke tahap lelang resmi perusahaan.';
     } else if (tx.isAuctionReady) {
       bgColor = const Color(0xFFFEF2F2);
       borderColor = const Color(0xFFDC2626);
       iconColor = const Color(0xFFDC2626);
       icon = Icons.error_rounded;
-      title = 'PERINGATAN KRITIS: STATUS SIAP LELANG!';
+      title = 'STATUS: SIAP LELANG';
+      badgeLabel = 'SIAP LELANG';
       message =
-          'Masa tenggang perpanjangan telah habis. Barang agunan #${tx.transactionCode} telah berstatus SIAP LELANG. Segera hubungi kantor cabang ${tx.branchName ?? ''} untuk proses penyelesaian sebelum lelang dilaksanakan.';
+          'Masa tenggang perpanjangan telah habis (${tx.auctionDateFormatted ?? '-'}). Segera hubungi kantor cabang ${tx.branchName ?? ''} sebelum lelang dilaksanakan.';
     } else if (tx.isOverdue) {
       bgColor = const Color(0xFFFFF1F2);
       borderColor = const Color(0xFFF43F5E);
       iconColor = const Color(0xFFE11D48);
       icon = Icons.alarm_on_rounded;
       final days = tx.daysOverdue ?? (tx.daysUntilDue != null ? tx.daysUntilDue!.abs() : 1);
-      title = 'PERINGATAN: LEWAT JATUH TEMPO ($days HARI)';
+      title = 'LEWAT JATUH TEMPO';
+      badgeLabel = '$days hari lewat';
       message =
-          'Akad gadai telah melewati tanggal jatuh tempo (${tx.dueDateFormatted ?? tx.dueDate ?? '-'}). Batas toleransi sebelum lelang: ${tx.auctionDateFormatted ?? 'Segera'}. Segera lakukan perpanjangan atau pelunasan.';
+          'Jatuh tempo pada ${tx.dueDateFormatted ?? tx.dueDate ?? '-'}. Batas toleransi sebelum lelang: ${tx.auctionDateFormatted ?? 'Segera'}. Segera lakukan perpanjangan atau pelunasan.';
     } else {
-      // H-3 pengingat jatuh tempo
       bgColor = const Color(0xFFFFFBEB);
       borderColor = const Color(0xFFF59E0B);
       iconColor = const Color(0xFFD97706);
       icon = Icons.notifications_active_rounded;
       final days = tx.daysUntilDue ?? 3;
-      title = 'PENGINGAT JATUH TEMPO (H-$days)';
+      title = 'PENGINGAT JATUH TEMPO';
+      badgeLabel = 'H-$days';
       message =
-          'Akad gadai #${tx.transactionCode} akan jatuh tempo pada ${tx.dueDateFormatted ?? tx.dueDate ?? '-'} ($days hari lagi). Silakan lakukan pelunasan atau perpanjangan tepat waktu.';
+          'Akad gadai akan jatuh tempo pada ${tx.dueDateFormatted ?? tx.dueDate ?? '-'} ($days hari lagi). Silakan lakukan pelunasan atau perpanjangan tepat waktu.';
     }
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 14),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: bgColor,
@@ -741,7 +811,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
         border: Border.all(color: borderColor, width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -763,21 +833,42 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.3,
-                    color: tx.isAuctioned ? Colors.white : iconColor,
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 0.3,
+                          color: tx.isAuctioned ? Colors.white : iconColor,
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: iconColor,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        badgeLabel,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 5),
                 Text(
                   message,
                   style: TextStyle(
                     fontSize: 12,
-                    height: 1.4,
+                    height: 1.45,
                     color: tx.isAuctioned
                         ? Colors.white.withValues(alpha: 0.85)
                         : const Color(0xFF334155),
@@ -792,7 +883,6 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
   }
 
   Widget _buildAkadCard(TransactionDetailModel tx) {
-    final String akadNumber = tx.akadNumber?.replaceFirst(RegExp(r'^SBG-'), '') ?? tx.transactionCode;
     final bool isSharia = tx.isSharia == true;
     final String defaultAkadType = isSharia ? 'Akad Rahn & Akad Ijarah' : 'Perjanjian Gadai Konvensional';
     final String akadType = tx.akadType ?? defaultAkadType;
@@ -899,45 +989,17 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
           const Divider(height: 1, color: AppColors.border),
           const SizedBox(height: 12),
 
-          // Detail rows akad
-          _buildAkadRow(
-            'Nomor Akad',
-            akadNumber,
-            isMonospace: true,
-            trailing: InkWell(
-              onTap: () {
-                Clipboard.setData(ClipboardData(text: akadNumber));
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Nomor Akad disalin'),
-                    duration: Duration(seconds: 2),
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
-              },
-              child: const Padding(
-                padding: EdgeInsets.only(left: 6),
-                child: Icon(Icons.copy_rounded, size: 16, color: AppColors.primary),
-              ),
-            ),
-          ),
+          // Detail rows akad (hanya info inti akad tanpa pengulangan)
           _buildAkadRow('Jenis Akad', akadType),
           _buildAkadRow(
             'Pemberi Pinjaman',
-            'PT. Gadai Intira Nusantara (${tx.branchName ?? "Cabang"})',
+            'PT. Gadai Intira Nusantara\n(${tx.branchName ?? "Cabang"})',
           ),
           if (tx.customerName != null && tx.customerName!.isNotEmpty)
             _buildAkadRow(
               'Nasabah (Peminjam)',
-              '${tx.customerName!}${tx.customerNik != null ? " (${tx.customerNik})" : ""}',
+              '${tx.customerName!}${tx.customerNik != null ? "\nNIK: ${tx.customerNik}" : ""}',
             ),
-          _buildAkadRow('Barang Jaminan', tx.collateralName),
-          _buildAkadRow(
-            'Pokok Pinjaman',
-            tx.loanAmountFormatted ?? Formatters.formatCurrency(tx.loanAmount),
-            valueColor: AppColors.primary,
-            isBold: true,
-          ),
           _buildAkadRow(
             'Tanggal Akad',
             tx.transactionDateFormatted ?? tx.transactionDate ?? '-',
@@ -945,9 +1007,11 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
           _buildAkadRow(
             'Jatuh Tempo',
             tx.dueDateFormatted ?? tx.dueDate ?? '-',
-            valueColor: tx.isOverdue ? AppColors.error : AppColors.textPrimary,
+            valueColor: (!tx.isVoidOrCancelled && tx.isOverdue)
+                ? AppColors.error
+                : AppColors.textPrimary,
           ),
-          if (tx.auctionDateFormatted != null)
+          if (!tx.isVoidOrCancelled && tx.auctionDateFormatted != null)
             _buildAkadRow(
               'Toleransi Lelang s.d',
               tx.auctionDateFormatted!,
@@ -964,7 +1028,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
               onPressed: () => _showDigitalAkadSheet(context, tx),
               icon: const Icon(Icons.description_outlined, size: 18),
               label: const Text(
-                'Lihat Dokumen Akad Digital (SBG)',
+                'Lihat Lembar Perjanjian Gadai',
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
               ),
               style: OutlinedButton.styleFrom(
@@ -987,11 +1051,9 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
     String value, {
     Color? valueColor,
     bool isBold = false,
-    bool isMonospace = false,
-    Widget? trailing,
   }) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1005,25 +1067,18 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
               ),
             ),
           ),
+          const SizedBox(width: 12),
           Expanded(
             flex: 6,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                Flexible(
-                  child: Text(
-                    value,
-                    textAlign: TextAlign.right,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: isBold ? FontWeight.bold : FontWeight.w500,
-                      color: valueColor ?? AppColors.textPrimary,
-                      fontFamily: isMonospace ? 'monospace' : null,
-                    ),
-                  ),
-                ),
-                if (trailing != null) trailing,
-              ],
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.35,
+                fontWeight: isBold ? FontWeight.bold : FontWeight.w500,
+                color: valueColor ?? AppColors.textPrimary,
+              ),
             ),
           ),
         ],
@@ -1033,32 +1088,57 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
 
   void _showDigitalAkadSheet(BuildContext context, TransactionDetailModel tx) {
     final String akadNumber = tx.akadNumber?.replaceFirst(RegExp(r'^SBG-'), '') ?? tx.transactionCode;
-    final bool isSharia = tx.isSharia == true;
-    final List<String> clauses = tx.akadClauses ?? [
-      'Pemberi Gadai (Rahin) secara sah menyerahkan barang jaminan (${tx.collateralName}) kepada Penerima Gadai (Murtahin) sebagai agunan pinjaman pokok sesuai nilai taksir resmi.',
-      'Penerima Gadai berhak menyimpan dan memelihara barang agunan serta mengenakan biaya sewa tempat/pemeliharaan (Ujroh) sesuai ketentuan resmi yang disepakati bersama.',
-      'Pemberi Gadai berkewajiban melunasi seluruh pinjaman pokok beserta ujroh/biaya administrasi selambat-lambatnya pada tanggal jatuh tempo yang telah disepakati.',
-      'Apabila pada tanggal jatuh tempo Pemberi Gadai belum dapat melunasi pinjaman pokok, Pemberi Gadai dapat mengajukan perpanjangan akad dengan melunasi kewajiban ujroh berjalan sesuai ketentuan.',
-      'Apabila Pemberi Gadai tidak melunasi pinjaman dan masa toleransi lelang terlewati, Penerima Gadai berhak melakukan penjualan/lelang atas barang jaminan untuk pelunasan kewajiban pinjaman sesuai ketentuan perjanjian gadai dan peraturan perundang-undangan yang berlaku.',
-    ];
+    final String branchLabel = (tx.branchName != null && tx.branchName!.isNotEmpty)
+        ? tx.branchName!
+        : 'PT. Gadai Intira Nusantara';
+    final String branchAddr = (tx.branchAddress != null && tx.branchAddress!.isNotEmpty)
+        ? tx.branchAddress!
+        : '-';
+    final String foName = (tx.foName != null && tx.foName!.isNotEmpty) ? tx.foName! : 'Staff Admin';
+    final String customerName = (tx.customerName != null && tx.customerName!.isNotEmpty)
+        ? tx.customerName!.toUpperCase()
+        : 'NASABAH TERDAFTAR';
+    final String customerPhone = (tx.customerPhone != null && tx.customerPhone!.isNotEmpty)
+        ? tx.customerPhone!
+        : '-';
+    final String customerAddr = (tx.customerAddress != null && tx.customerAddress!.isNotEmpty)
+        ? tx.customerAddress!
+        : '-';
+    final String customerNo = (tx.customerCode != null && tx.customerCode!.isNotEmpty)
+        ? tx.customerCode!
+        : (tx.customerNik ?? '-');
+    final String tglAkadShort = tx.transactionDateShort ?? tx.transactionDateFormatted ?? tx.transactionDate ?? '-';
+    final String pelunasanShort = tx.initialDueDateShort ?? tx.dueDateShort ?? tx.dueDateFormatted ?? '-';
+    final String pinjamanFormatted = tx.loanAmountFormatted ?? Formatters.formatCurrency(tx.loanAmount);
+    final String bungaFormatted = tx.initialFeeFormatted ?? Formatters.formatCurrency(tx.initialFee ?? 0);
+    final String adminFormatted = tx.adminFeeFormatted ?? Formatters.formatCurrency(tx.adminFee ?? 0);
+    final String diterimaFormatted = tx.cashDisbursedFormatted ??
+        Formatters.formatCurrency(
+          (tx.loanAmount - (tx.adminFee ?? 0) - (tx.initialFee ?? 0)).clamp(0, tx.loanAmount),
+        );
+    final List<CollateralChecklistItemModel> checklist = tx.collateralChecklist ?? [];
+    final String cityCourt = (tx.branchCityName != null && tx.branchCityName!.isNotEmpty)
+        ? tx.branchCityName!.toUpperCase()
+        : 'PENGADILAN NEGERI SETEMPAT';
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) {
         return Container(
-          height: MediaQuery.of(context).size.height * 0.9,
+          height: MediaQuery.of(ctx).size.height * 0.92,
           decoration: const BoxDecoration(
-            color: Color(0xFFF8FAFC),
+            color: Color(0xFFF1F5F9),
             borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: Column(
             children: [
-              // Header Drag Handle
+              // Drag Handle
               Container(
-                margin: const EdgeInsets.only(top: 10, bottom: 6),
-                width: 36,
+                margin: const EdgeInsets.only(top: 10, bottom: 4),
+                width: 40,
                 height: 4,
                 decoration: BoxDecoration(
                   color: Colors.grey.shade400,
@@ -1066,18 +1146,21 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                 ),
               ),
 
-              // Title Bar
+              // Modal Title Bar
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.fromLTRB(16, 4, 8, 8),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'Lembar Akad Digital (SBG)',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary,
+                    const Icon(Icons.description_outlined, size: 19, color: Color(0xFF14532D)),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'Lembar Perjanjian Gadai (SBG)',
+                        style: TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
                     ),
                     IconButton(
@@ -1089,14 +1172,14 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
               ),
               const Divider(height: 1),
 
-              // Scrollable Legal Contract Document
+              // Scrollable Letter matching Official PDF ("PERJANJIAN GADAI")
               Expanded(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(14),
                   child: Container(
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: Colors.grey.shade300),
                       boxShadow: [
                         BoxShadow(
@@ -1106,243 +1189,435 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                         ),
                       ],
                     ),
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.all(16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Legal Entity Header
-                        Center(
-                          child: Column(
-                            children: [
-                              Text(
-                                isSharia
-                                    ? 'SURAT BUKTI GADAI (SBG) SYARIAH'
-                                    : 'SURAT BUKTI GADAI (SBG) RESMI',
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                  letterSpacing: 0.5,
-                                  color: Color(0xFF14532D),
-                                ),
+                        // Copy Header Label
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            'Lembar Nasabah / $branchLabel (DOKUMEN DIGITAL)',
+                            style: const TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF475569),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+
+                        // Kop Surat Resmi
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Image.asset(
+                                'assets/images/logo.png',
+                                width: 42,
+                                height: 42,
+                                fit: BoxFit.cover,
                               ),
-                              const SizedBox(height: 4),
-                              const Text(
-                                'PT. GADAI INTIRA NUSANTARA',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFDCFCE7),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: const Text(
-                                  'DOKUMEN AKAD ELEKTRONIK RESMI',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFF15803D),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    branchLabel.toUpperCase(),
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF0F172A),
+                                    ),
                                   ),
-                                ),
+                                  if (branchAddr != '-') ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      branchAddr,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        fontSize: 10.5,
+                                        color: Color(0xFF475569),
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
-                              const SizedBox(height: 6),
-                              Text(
-                                'Nomor Akad: $akadNumber',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  fontFamily: 'monospace',
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        const Divider(thickness: 1.5),
-                        const SizedBox(height: 12),
-
-                        // Section 1: Para Pihak
-                        const Text(
-                          'I. IDENTITAS PARA PIHAK',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF15803D),
-                            letterSpacing: 0.5,
-                          ),
+                            ),
+                            const SizedBox(width: 42),
+                          ],
                         ),
                         const SizedBox(height: 8),
-                        _buildDocRow(
-                          'Pihak Pertama (Murtahin)',
-                          'PT. Gadai Intira Nusantara - Cabang ${tx.branchName ?? "Utama"}',
-                        ),
-                        _buildDocRow(
-                          'Pihak Kedua (Rahin)',
-                          tx.customerName ?? 'Nasabah Terdaftar',
-                        ),
-                        if (tx.customerNik != null)
-                          _buildDocRow('NIK Nasabah', tx.customerNik!),
-                        if (tx.customerCode != null)
-                          _buildDocRow('Nomor Nasabah', tx.customerCode!),
+                        const Divider(thickness: 1.5, color: Color(0xFF0F172A), height: 1),
+                        const SizedBox(height: 10),
 
-                        const SizedBox(height: 16),
-                        const Divider(height: 1),
-                        const SizedBox(height: 12),
-
-                        // Section 2: Agunan & Fasilitas
-                        const Text(
-                          'II. OBJEK AGUNAN & FASILITAS PINJAMAN',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF15803D),
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        _buildDocRow('Barang Jaminan (Marhun)', tx.collateralName),
-                        if (tx.collateralDescription != null)
-                          _buildDocRow('Keterangan Agunan', tx.collateralDescription!),
-                        if (tx.appraisedValueFormatted != null)
-                          _buildDocRow('Nilai Taksiran', tx.appraisedValueFormatted!),
-                        _buildDocRow(
-                          'Uang Pinjaman (Marhun Bih)',
-                          tx.loanAmountFormatted ??
-                              Formatters.formatCurrency(tx.loanAmount),
-                          isBold: true,
-                        ),
-                        if (tx.adminFeeFormatted != null)
-                          _buildDocRow('Biaya Administrasi', tx.adminFeeFormatted!),
-                        if (tx.initialFeeFormatted != null)
-                          _buildDocRow('Biaya Sewa / Ujroh', tx.initialFeeFormatted!),
-                        _buildDocRow(
-                          'Tanggal Akad',
-                          tx.transactionDateFormatted ?? tx.transactionDate ?? '-',
-                        ),
-                        _buildDocRow(
-                          'Tanggal Jatuh Tempo',
-                          tx.dueDateFormatted ?? tx.dueDate ?? '-',
-                          isBold: true,
-                        ),
-                        if (tx.auctionDateFormatted != null)
-                          _buildDocRow(
-                            'Batas Toleransi Lelang',
-                            tx.auctionDateFormatted!,
-                            color: Colors.red.shade700,
-                          ),
-
-                        const SizedBox(height: 16),
-                        const Divider(height: 1),
-                        const SizedBox(height: 12),
-
-                        // Section 3: Klausul Perjanjian
-                        const Text(
-                          'III. KETENTUAN DAN KLAUSUL AKAD',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF15803D),
-                            letterSpacing: 0.5,
+                        // Judul Surat: PERJANJIAN GADAI
+                        const Center(
+                          child: Text(
+                            'PERJANJIAN GADAI',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              decoration: TextDecoration.underline,
+                              letterSpacing: 0.6,
+                              color: Color(0xFF0F172A),
+                            ),
                           ),
                         ),
                         const SizedBox(height: 10),
-                        ...clauses.asMap().entries.map((entry) {
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '${entry.key + 1}. ',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                    color: AppColors.textPrimary,
+
+                        // Meta Rows: No Bukti Gadai, Tanggal, No Nasabah
+                        _buildLetterRow('No Bukti Gadai', akadNumber, isBold: true, isMonospace: true),
+                        _buildLetterRow('Tanggal', tglAkadShort),
+                        _buildLetterRow('No Nasabah', customerNo),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Kuitansi ini dibuat dan ditanda-tangani oleh dan antara:',
+                          style: TextStyle(fontSize: 11.5, color: Color(0xFF334155)),
+                        ),
+                        const SizedBox(height: 10),
+
+                        // I. PIHAK PERTAMA
+                        const Text(
+                          'I. PIHAK PERTAMA',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                        ),
+                        const SizedBox(height: 4),
+                        _buildLetterRow('Nama', foName, isBold: true),
+                        _buildLetterRow('Jabatan', 'Front Office / Staff Admin'),
+                        const Text(
+                          'Bertindak untuk dan atas nama serta kepentingan PT. Gadai Intira Nusantara,',
+                          style: TextStyle(fontSize: 11.5, height: 1.35, color: Color(0xFF334155)),
+                        ),
+                        const SizedBox(height: 10),
+
+                        // II. PIHAK KEDUA
+                        const Text(
+                          'II. PIHAK KEDUA',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                        ),
+                        const SizedBox(height: 4),
+                        _buildLetterRow('Nama', customerName, isBold: true),
+                        _buildLetterRow('No. Telp / HP', customerPhone),
+                        _buildLetterRow('Alamat', customerAddr),
+                        const Text(
+                          'Bertindak untuk dan atas nama diri sendiri, sebagai Nasabah,',
+                          style: TextStyle(fontSize: 11.5, height: 1.35, color: Color(0xFF334155)),
+                        ),
+                        const SizedBox(height: 12),
+
+                        // III. DATA BARANG
+                        _buildPaperSectionHeader(
+                          'III. DATA BARANG : ${(tx.collateralCategoryName ?? "AGUNAN").toUpperCase()}',
+                        ),
+                        _buildLetterRow('NAMA BARANG', tx.collateralName, isBold: true),
+                        _buildLetterRow('DESKRIPSI / TIPE', tx.collateralDescription ?? '-'),
+                        _buildLetterRow('GRADE KONDISI', tx.collateralGrade ?? '-'),
+                        _buildLetterRow('KODE BARANG', tx.barcode ?? '-', isMonospace: true),
+                        _buildLetterRow('KETERANGAN KHUSUS', tx.notes ?? '-'),
+                        const SizedBox(height: 8),
+
+                        // IV. KELENGKAPAN & V. CHECKLIST KONDISI
+                        if (checklist.isNotEmpty) ...[
+                          _buildPaperSectionHeader('IV. KELENGKAPAN'),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              border: Border.all(color: Colors.grey.shade300),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Wrap(
+                              spacing: 10,
+                              runSpacing: 6,
+                              children: checklist.map((item) {
+                                return Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      width: 14,
+                                      height: 14,
+                                      decoration: BoxDecoration(
+                                        border: Border.all(color: Colors.black87, width: 1),
+                                      ),
+                                      child: item.checked
+                                          ? const Icon(Icons.check, size: 11, color: Color(0xFF14532D))
+                                          : null,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      item.name.toUpperCase(),
+                                      style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w500),
+                                    ),
+                                  ],
+                                );
+                              }).toList(),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          _buildPaperSectionHeader('V. CHECKLIST KONDISI'),
+                          Table(
+                            border: TableBorder.all(color: Colors.grey.shade400, width: 0.8),
+                            columnWidths: const {
+                              0: FlexColumnWidth(5),
+                              1: FixedColumnWidth(32),
+                              2: FixedColumnWidth(32),
+                            },
+                            children: [
+                              TableRow(
+                                decoration: BoxDecoration(color: Colors.grey.shade200),
+                                children: const [
+                                  Padding(
+                                    padding: EdgeInsets.all(5),
+                                    child: Text('Item Pemeriksaan', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold)),
                                   ),
-                                ),
-                                Expanded(
-                                  child: Text(
-                                    entry.value,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      height: 1.45,
-                                      color: Color(0xFF334155),
+                                  Center(
+                                    child: Padding(
+                                      padding: EdgeInsets.all(5),
+                                      child: Text('N', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold)),
                                     ),
                                   ),
-                                ),
-                              ],
-                            ),
-                          );
-                        }),
-
-                        const SizedBox(height: 16),
-                        const Divider(height: 1),
-                        const SizedBox(height: 16),
-
-                        // Section 4: Pengesahan Dokumen Elektronik
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF1F5F9),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: Colors.grey.shade300),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Row(
-                                children: [
-                                  Icon(
-                                    Icons.shield_outlined,
-                                    size: 16,
-                                    color: Color(0xFF15803D),
-                                  ),
-                                  SizedBox(width: 6),
-                                  Text(
-                                    'PENGESAHAN DOKUMEN ELEKTRONIK',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFF15803D),
+                                  Center(
+                                    child: Padding(
+                                      padding: EdgeInsets.all(5),
+                                      child: Text('M', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold)),
                                     ),
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 6),
-                              const Text(
-                                'Dokumen ini merupakan salinan digital sah dari Surat Bukti Gadai (SBG) yang diterbitkan melalui sistem elektronik PT. Gadai Intira Nusantara dan memiliki kekuatan hukum yang mengikat Para Pihak sesuai perjanjian gadai serta regulasi UU ITE yang berlaku.',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  height: 1.4,
-                                  color: Color(0xFF475569),
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              ...checklist.map((item) {
+                                final weightText = item.weight != null ? ' (${item.weight}%)' : '';
+                                return TableRow(
+                                  children: [
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+                                      child: Text(
+                                        '${item.name}$weightText',
+                                        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w500),
+                                      ),
+                                    ),
+                                    Center(
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(4),
+                                        child: Text(item.normal ? '✓' : '', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                                      ),
+                                    ),
+                                    Center(
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(4),
+                                        child: Text(!item.normal ? '✓' : '', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              }),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                        ],
+
+                        // VI. JAMINAN KEPEMILIKAN & TANGGUNG JAWAB
+                        _buildPaperSectionHeader('VI. JAMINAN KEPEMILIKAN & TANGGUNG JAWAB'),
+                        const Text(
+                          '+) PIHAK KEDUA menyatakan dan menjamin bahwa Benda Jaminan yang diserahkan kepada Perusahaan merupakan barang yang dimiliki secara sah oleh PIHAK KEDUA atau PIHAK KEDUA mempunyai hak yang sah untuk menyerahkan Benda Jaminan tersebut sebagai jaminan atas Pinjaman berdasarkan Perjanjian ini.\n'
+                          '+) PIHAK KEDUA bertanggung jawab penuh atas segala risiko, dan kerugian yang timbul akibat Barang yang dijadikan jaminan ternyata merupakan barang curian atau bukan milik sah Pihak Kedua serta membebaskan PIHAK PERTAMA dari segala tuntutan hukum.\n'
+                          '+) PIHAK PERTAMA berhak untuk membatalkan perjanjian ini dan meminta pengembalian uang sepenuhnya apabila terbukti bahwa Barang yang dijadikan jaminan merupakan barang curian atau bukan milik sah PIHAK KEDUA.',
+                          style: TextStyle(fontSize: 11, height: 1.4, color: Color(0xFF1E293B)),
+                        ),
+                        const SizedBox(height: 10),
+
+                        // VII. OPSI BELI KEMBALI / RINCIAN PINJAMAN
+                        _buildPaperSectionHeader('VII. OPSI BELI KEMBALI (RINCIAN PINJAMAN)'),
+                        _buildLetterRow('Nilai Pinjaman', pinjamanFormatted, isBold: true),
+                        if (tx.loanAmountTerbilang != null && tx.loanAmountTerbilang!.isNotEmpty)
+                          _buildLetterRow('TERBILANG', tx.loanAmountTerbilang!, isItalic: true),
+                        _buildLetterRow('Bunga / Biaya Titip', bungaFormatted),
+                        _buildLetterRow('Biaya Administrasi', adminFormatted),
+                        _buildLetterRow('Total Diterima', diterimaFormatted, isBold: true),
+                        if (tx.extensionFeeFormatted != null)
+                          _buildLetterRow(
+                            tx.isSharia == true
+                                ? 'Biaya Titip ${tx.extensionCount + 2}'
+                                : 'Biaya Tenor ${tx.extensionCount + 2}',
+                            '${tx.extensionFeeFormatted!} (${tx.extensionDueDateFormatted ?? "-"})',
+                          ),
+                        _buildLetterRow('Pelunasan Pinjaman', pelunasanShort, isBold: true),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Apabila dalam jangka waktu yang ditentukan Pihak Kedua tidak melunasi pinjaman, maka barang jaminan akan dilelang sesuai dengan ketentuan dan kesepakatan kedua belah pihak dan peraturan perundang-undangan yang berlaku.',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontStyle: FontStyle.italic,
+                            height: 1.35,
+                            color: Color(0xFF475569),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+
+                        // PASAL 1 - 6 (Sesuai Lembar 3 PDF)
+                        ExpansionTile(
+                          tilePadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                          collapsedBackgroundColor: const Color(0xFFF8FAFC),
+                          backgroundColor: const Color(0xFFF8FAFC),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            side: BorderSide(color: Colors.grey.shade300),
+                          ),
+                          collapsedShape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            side: BorderSide(color: Colors.grey.shade300),
+                          ),
+                          title: const Text(
+                            'Ketentuan Lengkap Perjanjian (Pasal 1 - Pasal 6)',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF14532D),
+                            ),
+                          ),
+                          childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                          children: [
+                            _buildPasalItem(
+                              'PASAL 1 — Objek Perjanjian',
+                              'Pihak Kedua menyerahkan barang jaminan berupa ${tx.collateralName} (Kode: ${tx.barcode ?? "-"}) kepada Pihak Pertama sesuai checklist kondisi barang.',
+                            ),
+                            _buildPasalItem(
+                              'PASAL 2 — Bunga Dan Imbal Jasa',
+                              '1. Pinjaman Ditetapkan Sebesar $pinjamanFormatted\n'
+                              '2. Dikenakan Bunga/Biaya Titip sebesar $bungaFormatted\n'
+                              '3. Biaya Administrasi sebesar $adminFormatted\n'
+                              '4. Total Yang Diterima adalah $diterimaFormatted\n'
+                              '5. Pembayaran dilakukan secara CASH / TRANSFER saat penandatanganan perjanjian.',
+                            ),
+                            _buildPasalItem(
+                              'PASAL 3 — Jaminan Kepemilikan dan Tanggung Jawab',
+                              'Pihak Kedua menjamin benda jaminan adalah milik sah, bertanggung jawab penuh atas risiko apabila terbukti barang bukan milik sah, dan membebaskan Pihak Pertama dari segala tuntutan hukum.',
+                            ),
+                            _buildPasalItem(
+                              'PASAL 4 — Pembayaran Pinjaman',
+                              'Nasabah melakukan pelunasan sesuai nilai pinjaman ($pinjamanFormatted) beserta kewajiban sah lainnya. Setelah pembayaran diverifikasi, transaksi berstatus LUNAS dan barang jaminan dikembalikan setelah verifikasi identitas.',
+                            ),
+                            _buildPasalItem(
+                              'PASAL 5 — Penyelesaian Sengketa',
+                              'Setiap perselisihan terlebih dahulu diselesaikan secara musyawarah; apabila tidak tercapai kesepakatan, diselesaikan melalui pengadilan yang berwenang di $cityCourt.',
+                            ),
+                            _buildPasalItem(
+                              'PASAL 6 — Hal-hal Lain',
+                              'Segala hal yang belum diatur dalam perjanjian ini diselesaikan berdasarkan ketentuan peraturan perundang-undangan yang berlaku.',
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+
+                        // VIII. PENGESAHAN
+                        _buildPaperSectionHeader('VIII. PENGESAHAN'),
+                        const Text(
+                          'Demikian kuitansi perjanjian ini dibuat dalam rangkap resmi dengan masing-masing mempunyai kekuatan hukum yang sama dan kedua belah pihak sudah membaca, memahami & menyepakati isi dari perjanjiannya.',
+                          style: TextStyle(fontSize: 11, height: 1.35, color: Color(0xFF334155)),
+                        ),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
                                 children: [
-                                  Text(
-                                    'Status: ${tx.displayStatusLabel.toUpperCase()}',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFF14532D),
+                                  const Text('PIHAK PERTAMA', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                                  const SizedBox(height: 24),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                    decoration: const BoxDecoration(
+                                      border: Border(top: BorderSide(color: Colors.black87, width: 0.8)),
+                                    ),
+                                    child: Text(
+                                      foName.toUpperCase(),
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
                                     ),
                                   ),
-                                  Text(
-                                    tx.transactionDateFormatted ?? '',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      color: AppColors.textSecondary,
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                children: [
+                                  const Text('PIHAK KEDUA', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                                  const SizedBox(height: 24),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                    decoration: const BoxDecoration(
+                                      border: Border(top: BorderSide(color: Colors.black87, width: 0.8)),
                                     ),
+                                    child: Text(
+                                      customerName,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+
+                        // TANDA BUKTI PEMBAYARAN BOX
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            border: Border.all(color: Colors.black87, width: 1),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Center(
+                                child: Text(
+                                  'TANDA BUKTI PEMBAYARAN',
+                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'NAMA BARANG : ${tx.collateralName}${tx.collateralDescription != null && tx.collateralDescription!.isNotEmpty ? " - ${tx.collateralDescription}" : ""}',
+                                style: const TextStyle(fontSize: 10.5),
+                              ),
+                              Text(
+                                'Harga : $pinjamanFormatted',
+                                style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600),
+                              ),
+                              const SizedBox(height: 6),
+                              Table(
+                                border: TableBorder.all(color: Colors.grey.shade500, width: 0.8),
+                                children: [
+                                  TableRow(
+                                    decoration: BoxDecoration(color: Colors.grey.shade100),
+                                    children: [
+                                      _buildTableHeaderCell('DP (Uang Muka)'),
+                                      if (tx.extensionFeeFormatted != null)
+                                        _buildTableHeaderCell(
+                                          tx.isSharia == true
+                                              ? 'Biaya Titip ${tx.extensionCount + 2}'
+                                              : 'Biaya Tenor ${tx.extensionCount + 2}',
+                                        ),
+                                      _buildTableHeaderCell('PELUNASAN'),
+                                    ],
+                                  ),
+                                  TableRow(
+                                    children: [
+                                      _buildTableValueCell('($tglAkadShort)', bungaFormatted),
+                                      if (tx.extensionFeeFormatted != null)
+                                        _buildTableValueCell(
+                                          '(${tx.extensionDueDateFormatted ?? pelunasanShort})',
+                                          tx.extensionFeeFormatted!,
+                                        ),
+                                      _buildTableValueCell('($pelunasanShort)', pinjamanFormatted),
+                                    ],
                                   ),
                                 ],
                               ),
@@ -1357,7 +1632,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
 
               // Bottom Sheet Actions
               Container(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                 decoration: const BoxDecoration(
                   color: Colors.white,
                   boxShadow: [
@@ -1383,7 +1658,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                           );
                         },
                         icon: const Icon(Icons.copy_rounded, size: 16),
-                        label: const Text('Salin Nomor Akad'),
+                        label: const Text('Salin No. Akad'),
                         style: OutlinedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           side: const BorderSide(color: AppColors.primary),
@@ -1414,34 +1689,103 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
     );
   }
 
-  Widget _buildDocRow(String label, String value, {bool isBold = false, Color? color}) {
+  Widget _buildPaperSectionHeader(String title) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFF14532D),
+        borderRadius: BorderRadius.circular(3),
+      ),
+      child: Text(
+        title,
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.bold,
+          color: Colors.white,
+          letterSpacing: 0.3,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLetterRow(
+    String label,
+    String value, {
+    bool isBold = false,
+    bool isItalic = false,
+    bool isMonospace = false,
+  }) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(bottom: 4),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            flex: 4,
+          SizedBox(
+            width: 122,
             child: Text(
               label,
-              style: const TextStyle(
-                fontSize: 12,
-                color: Color(0xFF64748B),
-              ),
+              style: const TextStyle(fontSize: 11.5, color: Color(0xFF475569)),
             ),
           ),
+          const Text(':  ', style: TextStyle(fontSize: 11.5, color: Color(0xFF475569))),
           Expanded(
-            flex: 6,
             child: Text(
               value,
-              textAlign: TextAlign.right,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: 11.5,
                 fontWeight: isBold ? FontWeight.bold : FontWeight.w500,
-                color: color ?? const Color(0xFF1E293B),
+                fontStyle: isItalic ? FontStyle.italic : FontStyle.normal,
+                fontFamily: isMonospace ? 'monospace' : null,
+                color: const Color(0xFF0F172A),
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPasalItem(String title, String body) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF14532D)),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            body,
+            style: const TextStyle(fontSize: 11, height: 1.4, color: Color(0xFF334155)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTableHeaderCell(String title) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+      child: Text(
+        title,
+        textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+      ),
+    );
+  }
+
+  Widget _buildTableValueCell(String dateText, String amountText) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 4),
+      child: Column(
+        children: [
+          Text(dateText, textAlign: TextAlign.center, style: const TextStyle(fontSize: 9.5, color: Color(0xFF475569))),
+          const SizedBox(height: 2),
+          Text(amountText, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF0F172A))),
         ],
       ),
     );
@@ -1600,23 +1944,25 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            flex: 2,
+            flex: 4,
             child: Text(
               label,
-              style: TextStyle(
+              style: const TextStyle(
                 color: AppColors.textSecondary,
-                fontSize: 14,
+                fontSize: 13,
               ),
             ),
           ),
+          const SizedBox(width: 12),
           Expanded(
-            flex: 3,
+            flex: 6,
             child: Text(
               value,
               style: TextStyle(
                 color: valueColor ?? AppColors.textPrimary,
-                fontSize: 14,
-                fontWeight: isBold ? FontWeight.w600 : FontWeight.normal,
+                fontSize: 13,
+                height: 1.35,
+                fontWeight: isBold ? FontWeight.w600 : FontWeight.w500,
               ),
               textAlign: TextAlign.right,
             ),

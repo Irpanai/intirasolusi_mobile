@@ -54,6 +54,9 @@ class ImageUtils {
     // Proxying through wsrv.nl provides instant Access-Control-Allow-Origin: * for seamless web testing.
     // On native Android/iOS (in APK), kIsWeb is false, so it loads directly from server.
     if (kIsWeb && (trimmed.startsWith('http://') || trimmed.startsWith('https://'))) {
+      if (trimmed.contains('127.0.0.1') || trimmed.contains('localhost')) {
+        return trimmed;
+      }
       return 'https://wsrv.nl/?url=${Uri.encodeComponent(trimmed)}';
     }
 

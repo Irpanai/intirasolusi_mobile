@@ -25,19 +25,59 @@ class TransactionProductModel {
 class TransactionBranchModel {
   final int? id;
   final String? name;
+  final String? address;
+  final String? cityName;
 
-  TransactionBranchModel({this.id, this.name});
+  TransactionBranchModel({this.id, this.name, this.address, this.cityName});
 
   factory TransactionBranchModel.fromJson(Map<String, dynamic> json) {
     return TransactionBranchModel(
       id: json['id'] as int?,
-      name: json['name'] as String?,
+      name: json['name']?.toString(),
+      address: json['address']?.toString(),
+      cityName: json['city_name']?.toString(),
     );
   }
 
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
+        'address': address,
+        'city_name': cityName,
+      };
+}
+
+class CollateralChecklistItemModel {
+  final String name;
+  final String? weight;
+  final bool normal;
+  final bool checked;
+  final String? notes;
+
+  CollateralChecklistItemModel({
+    required this.name,
+    this.weight,
+    this.normal = true,
+    this.checked = true,
+    this.notes,
+  });
+
+  factory CollateralChecklistItemModel.fromJson(Map<String, dynamic> json) {
+    return CollateralChecklistItemModel(
+      name: json['name']?.toString() ?? '-',
+      weight: json['weight']?.toString(),
+      normal: json['normal'] == true || json['normal'] == 1,
+      checked: json['checked'] == true || json['checked'] == 1,
+      notes: json['notes']?.toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'weight': weight,
+        'normal': normal,
+        'checked': checked,
+        'notes': notes,
       };
 }
 
@@ -118,10 +158,14 @@ class TransactionModel {
     final transactionDate = json['transaction_date'] ?? json['start_date'];
     final transactionDateFormatted = json['transaction_date_formatted'] ?? json['start_date_formatted'];
     
+    final String statusStr = status?.toString() ?? 'unknown';
+    final bool activeLifecycle = isActiveLifecycleStatus(statusStr);
+    final int? parsedDaysUntilDue = _parseInt(json['days_until_due']);
+
     return TransactionModel(
       id: id is int ? id : (int.tryParse(id?.toString() ?? '') ?? 0),
       transactionCode: transactionCode?.toString() ?? '',
-      status: status?.toString() ?? 'unknown',
+      status: statusStr,
       statusLabel: json['status_label']?.toString(),
       statusColor: json['status_color']?.toString(),
       product: productData != null && productData is Map<String, dynamic>
@@ -137,26 +181,53 @@ class TransactionModel {
       transactionDateFormatted: transactionDateFormatted?.toString(),
       dueDate: json['due_date']?.toString(),
       dueDateFormatted: json['due_date_formatted']?.toString(),
-      daysUntilDue: _parseInt(json['days_until_due']),
-      isOverdue: json['is_overdue'] == true || json['status']?.toString().toUpperCase() == 'OVERDUE',
+      daysUntilDue: activeLifecycle ? parsedDaysUntilDue : null,
+      isOverdue: activeLifecycle &&
+          (json['is_overdue'] == true || statusStr.toUpperCase() == 'OVERDUE'),
       extensionCount: _parseInt(json['extension_count']) ?? 0,
       akadNumber: (json['akad_number']?.toString().replaceFirst(RegExp(r'^SBG-'), '')) ?? json['transaction_code']?.toString(),
       akadType: json['akad_type']?.toString(),
       isSharia: json['is_sharia'] == true || json['product']?['is_sharia'] == true,
-      daysOverdue: _parseInt(json['days_overdue']),
-      isDueSoonH3: json['is_due_soon_h3'] == true ||
-          (_parseInt(json['days_until_due']) != null &&
-              _parseInt(json['days_until_due'])! <= 3 &&
-              _parseInt(json['days_until_due'])! >= 0),
+      daysOverdue: activeLifecycle ? _parseInt(json['days_overdue']) : null,
+      isDueSoonH3: activeLifecycle &&
+          (json['is_due_soon_h3'] == true ||
+              (parsedDaysUntilDue != null &&
+                  parsedDaysUntilDue <= 3 &&
+                  parsedDaysUntilDue >= 0)),
       auctionDate: json['auction_date']?.toString(),
       auctionDateFormatted: json['auction_date_formatted']?.toString(),
       isAuctionReady: json['is_auction_ready'] == true ||
-          json['status']?.toString().toUpperCase() == 'AUCTION_READY',
+          statusStr.toUpperCase() == 'AUCTION_READY',
       isAuctioned: json['is_auctioned'] == true ||
-          json['status']?.toString().toUpperCase() == 'AUCTIONED',
+          statusStr.toUpperCase() == 'AUCTIONED',
       photoUrl: ImageUtils.resolveImageUrl(json['photo_url']?.toString() ?? json['collateral_photo']?.toString()),
       photoThumbUrl: ImageUtils.resolveImageUrl(json['photo_thumb_url']?.toString() ?? json['thumb_url']?.toString()),
     );
+  }
+
+  static bool isActiveLifecycleStatus(String? status) {
+    final upper = status?.toUpperCase() ?? '';
+    return upper == 'ACTIVE' ||
+        upper == 'EXTENDED' ||
+        upper == 'OVERDUE' ||
+        upper == 'AUCTION_READY';
+  }
+
+  bool get isVoidOrCancelled {
+    final upper = status.toUpperCase();
+    return upper == 'VOID' || upper == 'CANCELLED' || upper == 'CANCELED' || upper == 'REJECTED';
+  }
+
+  bool get isClosedOrInactive {
+    final upper = status.toUpperCase();
+    return upper == 'COMPLETED' ||
+        upper == 'VOID' ||
+        upper == 'CANCELLED' ||
+        upper == 'CANCELED' ||
+        upper == 'AUCTIONED' ||
+        upper == 'DRAFT' ||
+        upper == 'PENDING_APPROVAL' ||
+        upper == 'REJECTED';
   }
 
   static double _parseDouble(dynamic value) {
@@ -267,11 +338,27 @@ class TransactionDetailModel extends TransactionModel {
   final String? customerName;
   final String? customerNik;
   final String? customerCode;
+  final String? customerPhone;
+  final String? customerAddress;
+  final String? foName;
+  final String? collateralCategoryName;
+  final String? collateralGrade;
+  final List<CollateralChecklistItemModel>? collateralChecklist;
+  final String? loanAmountTerbilang;
+  final String? extensionFeeFormatted;
+  final String? extensionDueDateFormatted;
+  final String? transactionDayName;
+  final String? transactionDateShort;
+  final String? dueDateShort;
+  final String? initialDueDateShort;
   final List<String>? akadClauses;
   final List<CollateralPhotoModel>? collateralPhotos;
   final List<TransactionHistoryModel>? history;
   final String? customerPhotoUrl;
   final String? idCardPhotoUrl;
+
+  String? get branchAddress => branch?.address;
+  String? get branchCityName => branch?.cityName;
 
   TransactionDetailModel({
     required super.id,
@@ -320,6 +407,19 @@ class TransactionDetailModel extends TransactionModel {
     this.customerName,
     this.customerNik,
     this.customerCode,
+    this.customerPhone,
+    this.customerAddress,
+    this.foName,
+    this.collateralCategoryName,
+    this.collateralGrade,
+    this.collateralChecklist,
+    this.loanAmountTerbilang,
+    this.extensionFeeFormatted,
+    this.extensionDueDateFormatted,
+    this.transactionDayName,
+    this.transactionDateShort,
+    this.dueDateShort,
+    this.initialDueDateShort,
     this.customerPhotoUrl,
     this.idCardPhotoUrl,
     this.akadClauses,
@@ -331,6 +431,9 @@ class TransactionDetailModel extends TransactionModel {
     final id = json['id'];
     final transactionCode = json['transaction_code'];
     final status = json['status'];
+    final String statusStr = status?.toString() ?? 'unknown';
+    final bool activeLifecycle = TransactionModel.isActiveLifecycleStatus(statusStr);
+    final int? parsedDaysUntilDue = TransactionModel._parseInt(json['days_until_due']);
     
     // Handle product with alternative field names (product or loan_product)
     final productData = json['product'] ?? json['loan_product'];
@@ -349,7 +452,7 @@ class TransactionDetailModel extends TransactionModel {
     return TransactionDetailModel(
       id: id is int ? id : (int.tryParse(id?.toString() ?? '') ?? 0),
       transactionCode: transactionCode?.toString() ?? '',
-      status: status?.toString() ?? 'unknown',
+      status: statusStr,
       statusLabel: json['status_label']?.toString(),
       statusColor: json['status_color']?.toString(),
       product: productData != null && productData is Map<String, dynamic>
@@ -365,23 +468,25 @@ class TransactionDetailModel extends TransactionModel {
       transactionDateFormatted: transactionDateFormatted?.toString(),
       dueDate: json['due_date']?.toString(),
       dueDateFormatted: json['due_date_formatted']?.toString(),
-      daysUntilDue: TransactionModel._parseInt(json['days_until_due']),
-      isOverdue: json['is_overdue'] == true || json['status']?.toString().toUpperCase() == 'OVERDUE',
+      daysUntilDue: activeLifecycle ? parsedDaysUntilDue : null,
+      isOverdue: activeLifecycle &&
+          (json['is_overdue'] == true || statusStr.toUpperCase() == 'OVERDUE'),
       extensionCount: TransactionModel._parseInt(json['extension_count']) ?? 0,
       akadNumber: (json['akad_number']?.toString().replaceFirst(RegExp(r'^SBG-'), '')) ?? json['transaction_code']?.toString(),
       akadType: json['akad_type']?.toString(),
       isSharia: json['is_sharia'] == true || json['product']?['is_sharia'] == true,
-      daysOverdue: TransactionModel._parseInt(json['days_overdue']),
-      isDueSoonH3: json['is_due_soon_h3'] == true ||
-          (TransactionModel._parseInt(json['days_until_due']) != null &&
-              TransactionModel._parseInt(json['days_until_due'])! <= 3 &&
-              TransactionModel._parseInt(json['days_until_due'])! >= 0),
+      daysOverdue: activeLifecycle ? TransactionModel._parseInt(json['days_overdue']) : null,
+      isDueSoonH3: activeLifecycle &&
+          (json['is_due_soon_h3'] == true ||
+              (parsedDaysUntilDue != null &&
+                  parsedDaysUntilDue <= 3 &&
+                  parsedDaysUntilDue >= 0)),
       auctionDate: json['auction_date']?.toString(),
       auctionDateFormatted: json['auction_date_formatted']?.toString(),
       isAuctionReady: json['is_auction_ready'] == true ||
-          json['status']?.toString().toUpperCase() == 'AUCTION_READY',
+          statusStr.toUpperCase() == 'AUCTION_READY',
       isAuctioned: json['is_auctioned'] == true ||
-          json['status']?.toString().toUpperCase() == 'AUCTIONED',
+          statusStr.toUpperCase() == 'AUCTIONED',
       photoUrl: ImageUtils.resolveImageUrl(json['photo_url']?.toString() ?? json['collateral_photo']?.toString()),
       photoThumbUrl: ImageUtils.resolveImageUrl(json['photo_thumb_url']?.toString() ?? json['thumb_url']?.toString()),
       collateralDescription: (json['collateral_description'] ?? json['collateral']?['description'])?.toString(),
@@ -402,6 +507,19 @@ class TransactionDetailModel extends TransactionModel {
       customerName: json['customer_name']?.toString(),
       customerNik: json['customer_nik']?.toString(),
       customerCode: json['customer_code']?.toString(),
+      customerPhone: json['customer_phone']?.toString(),
+      customerAddress: json['customer_address']?.toString(),
+      foName: json['fo_name']?.toString(),
+      collateralCategoryName: json['collateral_category_name']?.toString(),
+      collateralGrade: json['collateral_grade']?.toString(),
+      collateralChecklist: _parseChecklist(json['collateral_checklist']),
+      loanAmountTerbilang: json['loan_amount_terbilang']?.toString(),
+      extensionFeeFormatted: json['extension_fee_formatted']?.toString(),
+      extensionDueDateFormatted: json['extension_due_date_formatted']?.toString(),
+      transactionDayName: json['transaction_day_name']?.toString(),
+      transactionDateShort: json['transaction_date_short']?.toString(),
+      dueDateShort: json['due_date_short']?.toString(),
+      initialDueDateShort: json['initial_due_date_short']?.toString(),
       customerPhotoUrl: ImageUtils.resolveImageUrl(json['customer_photo_url']?.toString() ?? json['customer_photo']?.toString()),
       idCardPhotoUrl: ImageUtils.resolveImageUrl(json['id_card_photo_url']?.toString() ?? json['id_card_photo']?.toString()),
       akadClauses: _parseClauses(json['akad_clauses']),
@@ -422,6 +540,19 @@ class TransactionDetailModel extends TransactionModel {
   static List<String>? _parseClauses(dynamic value) {
     if (value == null || value is! List) return null;
     return value.map((e) => e.toString()).toList();
+  }
+
+  static List<CollateralChecklistItemModel>? _parseChecklist(dynamic value) {
+    if (value == null || value is! List) return null;
+    try {
+      final list = value
+          .whereType<Map>()
+          .map((e) => CollateralChecklistItemModel.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+      return list.isNotEmpty ? list : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   static List<CollateralPhotoModel>? _parsePhotos(dynamic value) {
