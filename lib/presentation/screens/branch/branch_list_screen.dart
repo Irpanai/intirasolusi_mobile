@@ -23,6 +23,7 @@ class _BranchListScreenState extends State<BranchListScreen>
   List<BranchModel> _allBranches = [];
   List<BranchModel> _nearbyBranches = [];
   List<BranchModel> _filteredBranches = [];
+  String _selectedTypeFilter = 'ALL'; // ALL | HEAD_OFFICE | BRANCH
   
   bool _isLoading = true;
   bool _isLoadingNearby = false;
@@ -181,16 +182,21 @@ class _BranchListScreenState extends State<BranchListScreen>
 
   void _applySearch(String query) {
     final sourceList = _tabController.index == 0 ? _allBranches : _nearbyBranches;
-    
+
     setState(() {
-      if (query.isEmpty) {
-        _filteredBranches = List.from(sourceList);
-      } else {
-        _filteredBranches = sourceList.where((branch) {
-          final searchStr = '${branch.name} ${branch.address ?? ''} ${branch.code} ${branch.city ?? ''}'.toLowerCase();
-          return searchStr.contains(query.toLowerCase());
-        }).toList();
-      }
+      _filteredBranches = sourceList.where((branch) {
+        if (_selectedTypeFilter == 'HEAD_OFFICE' && !branch.isHeadOffice) {
+          return false;
+        }
+        if (_selectedTypeFilter == 'BRANCH' && branch.isHeadOffice) {
+          return false;
+        }
+        if (query.isEmpty) return true;
+        final searchStr =
+            '${branch.name} ${branch.address ?? ''} ${branch.code} ${branch.city ?? ''} ${branch.parentBranch?.name ?? ''}'
+                .toLowerCase();
+        return searchStr.contains(query.toLowerCase());
+      }).toList();
     });
   }
 
@@ -202,6 +208,20 @@ class _BranchListScreenState extends State<BranchListScreen>
         children: [
           // Header with Search and Tabs
           _buildHeader(),
+
+          // Filter Cabang & Kantor Induk
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Row(
+              children: [
+                _buildTypeChip('ALL', 'Semua'),
+                const SizedBox(width: 8),
+                _buildTypeChip('HEAD_OFFICE', 'Kantor Induk'),
+                const SizedBox(width: 8),
+                _buildTypeChip('BRANCH', 'Cabang'),
+              ],
+            ),
+          ),
 
           // Content with TabBarView
           Expanded(
@@ -476,6 +496,28 @@ class _BranchListScreenState extends State<BranchListScreen>
     );
   }
 
+  Widget _buildTypeChip(String value, String label) {
+    final selected = _selectedTypeFilter == value;
+    return ChoiceChip(
+      label: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: selected ? Colors.white : AppColors.textSecondary,
+        ),
+      ),
+      selected: selected,
+      selectedColor: AppColors.primary,
+      backgroundColor: Colors.white,
+      side: BorderSide(color: selected ? AppColors.primary : Colors.grey.shade300),
+      onSelected: (_) {
+        _selectedTypeFilter = value;
+        _applySearch(_searchController.text);
+      },
+    );
+  }
+
   Widget _buildBranchCard(BranchModel branch, {bool showDistance = false}) {
     return GestureDetector(
       onTap: () => Navigator.pushNamed(context, '/branches/${branch.code}'),
@@ -505,17 +547,45 @@ class _BranchListScreenState extends State<BranchListScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          branch.name,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 15,
-                            color: AppColors.textPrimary,
-                          ),
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                branch.name,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 15,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: branch.isHeadOffice
+                                    ? const Color(0xFFEDE9FE)
+                                    : const Color(0xFFE0F2FE),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                branch.displayTypeLabel,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: branch.isHeadOffice
+                                      ? const Color(0xFF6D28D9)
+                                      : const Color(0xFF0369A1),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          branch.code,
+                          branch.parentBranch != null
+                              ? '${branch.code} • Induk: ${branch.parentBranch!.name}'
+                              : branch.code,
                           style: TextStyle(
                             fontSize: 12,
                             color: AppColors.textMuted,

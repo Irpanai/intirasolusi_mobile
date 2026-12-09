@@ -86,6 +86,12 @@ class PawnRequestRepository {
     double? estimatedValue,
     required double loanAmount,
     int? preferredBranchId,
+    String serviceMethod = 'BRANCH_VISIT',
+    String? pickupAddress,
+    double? pickupLatitude,
+    double? pickupLongitude,
+    String? pickupSchedule,
+    String? pickupNotes,
     String? notes,
     required List<File> photos,
   }) async {
@@ -104,6 +110,15 @@ class PawnRequestRepository {
           'requested_loan_amount': loanAmount,
           if (preferredBranchId != null)
             'preferred_branch_id': preferredBranchId,
+          'service_method': serviceMethod,
+          if (pickupAddress != null && pickupAddress.isNotEmpty)
+            'pickup_address': pickupAddress,
+          if (pickupLatitude != null) 'pickup_latitude': pickupLatitude,
+          if (pickupLongitude != null) 'pickup_longitude': pickupLongitude,
+          if (pickupSchedule != null && pickupSchedule.isNotEmpty)
+            'pickup_schedule': pickupSchedule,
+          if (pickupNotes != null && pickupNotes.isNotEmpty)
+            'pickup_notes': pickupNotes,
           if (notes != null) 'notes': notes,
         },
       );
@@ -150,6 +165,28 @@ class PawnRequestRepository {
     } catch (e) {
       if (e is ServerException) rethrow;
       throw ServerException(message: 'Terjadi kesalahan');
+    }
+  }
+
+  Future<PawnRequestTrackingModel> getPawnRequestTracking(String code) async {
+    try {
+      final response = await _apiClient.get(
+        ApiEndpoints.pawnRequestTracking(code),
+      );
+
+      if (response.statusCode == 200) {
+        return PawnRequestTrackingModel.fromJson(
+          response.data['data'] as Map<String, dynamic>,
+        );
+      } else {
+        throw ServerException(
+          message: 'Gagal mengambil posisi tracking',
+          statusCode: response.statusCode,
+        );
+      }
+    } catch (e) {
+      if (e is ServerException) rethrow;
+      throw ServerException(message: 'Gagal memuat tracking petugas');
     }
   }
 

@@ -44,6 +44,7 @@ class ApiEndpoints {
   // Pawn Requests
   static const String pawnRequests = '/pawn-requests';
   static String pawnRequestDetail(String code) => '/pawn-requests/$code';
+  static String pawnRequestTracking(String code) => '/pawn-requests/$code/tracking';
   static String pawnRequestCancel(String code) => '/pawn-requests/$code/cancel';
   static String pawnRequestPhotos(String code) => '/pawn-requests/$code/photos';
 

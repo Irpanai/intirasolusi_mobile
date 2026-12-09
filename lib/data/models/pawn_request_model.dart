@@ -13,6 +13,21 @@ class PawnRequestModel {
   final double? estimatedCashReceived;
   final int? preferredBranchId;
   final String? branchName;
+  final String serviceMethod;
+  final String? serviceMethodLabel;
+  final String? pickupAddress;
+  final double? pickupLatitude;
+  final double? pickupLongitude;
+  final String? pickupSchedule;
+  final String? pickupScheduleFormatted;
+  final String? pickupNotes;
+  final double? pickupDistanceKm;
+  final String? visitStatus;
+  final String? visitStatusLabel;
+  final String? assignedOfficerName;
+  final double? branchLatitude;
+  final double? branchLongitude;
+  final String? branchParentName;
   final String? notes;
   final String status;
   final String? statusLabel;
@@ -39,6 +54,21 @@ class PawnRequestModel {
     this.estimatedCashReceived,
     this.preferredBranchId,
     this.branchName,
+    this.serviceMethod = 'BRANCH_VISIT',
+    this.serviceMethodLabel,
+    this.pickupAddress,
+    this.pickupLatitude,
+    this.pickupLongitude,
+    this.pickupSchedule,
+    this.pickupScheduleFormatted,
+    this.pickupNotes,
+    this.pickupDistanceKm,
+    this.visitStatus,
+    this.visitStatusLabel,
+    this.assignedOfficerName,
+    this.branchLatitude,
+    this.branchLongitude,
+    this.branchParentName,
     this.notes,
     required this.status,
     this.statusLabel,
@@ -87,19 +117,42 @@ class PawnRequestModel {
     // API returns 'preferred_branch' object
     int? branchId;
     String? branchName;
-    
-    if (json['preferred_branch'] != null && json['preferred_branch'] is Map) {
-      final branch = json['preferred_branch'] as Map<String, dynamic>;
-      branchId = branch['id'] as int?;
-      branchName = branch['name'] as String?;
-    } else if (json['branch'] != null && json['branch'] is Map) {
-      final branch = json['branch'] as Map<String, dynamic>;
-      branchId = branch['id'] as int?;
-      branchName = branch['name'] as String?;
+    double? branchLat;
+    double? branchLng;
+    String? branchParentName;
+
+    final branchRaw = json['assigned_branch_detail'] ?? json['preferred_branch'] ?? json['branch'];
+    if (branchRaw != null && branchRaw is Map) {
+      final branch = Map<String, dynamic>.from(branchRaw);
+      branchId = (branch['id'] as num?)?.toInt();
+      branchName = branch['name']?.toString();
+      branchLat = (branch['latitude'] as num?)?.toDouble();
+      branchLng = (branch['longitude'] as num?)?.toDouble();
+      final parent = branch['parent_branch'];
+      if (parent is Map) {
+        branchParentName = parent['name']?.toString();
+      }
     } else {
-      branchId = json['preferred_branch_id'] as int?;
-      branchName = json['branch_name'] ?? json['preferred_city'] as String?;
+      branchId = (json['preferred_branch_id'] as num?)?.toInt();
+      branchName = (json['assigned_branch'] ?? json['branch_name'] ?? json['preferred_city'])?.toString();
     }
+
+    final photosList = <String>[];
+    if (json['collateral_photos'] is List) {
+      for (final item in json['collateral_photos'] as List) {
+        if (item is Map && item['url'] != null) {
+          photosList.add(item['url'].toString());
+        } else if (item is String) {
+          photosList.add(item);
+        }
+      }
+    } else if (json['photos'] is List) {
+      for (final item in json['photos'] as List) {
+        photosList.add(item.toString());
+      }
+    }
+
+    final officerRaw = json['assigned_officer'];
 
     return PawnRequestModel(
       id: json['id'] as int,
@@ -118,6 +171,21 @@ class PawnRequestModel {
       estimatedCashReceived: (json['estimated_cash_received'] as num?)?.toDouble(),
       preferredBranchId: branchId,
       branchName: branchName,
+      serviceMethod: json['service_method']?.toString() ?? 'BRANCH_VISIT',
+      serviceMethodLabel: json['service_method_label']?.toString(),
+      pickupAddress: json['pickup_address']?.toString(),
+      pickupLatitude: (json['pickup_latitude'] as num?)?.toDouble(),
+      pickupLongitude: (json['pickup_longitude'] as num?)?.toDouble(),
+      pickupSchedule: json['pickup_schedule']?.toString(),
+      pickupScheduleFormatted: json['pickup_schedule_formatted']?.toString(),
+      pickupNotes: json['pickup_notes']?.toString(),
+      pickupDistanceKm: (json['pickup_distance_km'] as num?)?.toDouble(),
+      visitStatus: json['visit_status']?.toString(),
+      visitStatusLabel: json['visit_status_label']?.toString(),
+      assignedOfficerName: officerRaw is Map ? officerRaw['name']?.toString() : null,
+      branchLatitude: branchLat,
+      branchLongitude: branchLng,
+      branchParentName: branchParentName,
       // Support both 'notes' and 'customer_notes' from API
       notes: (json['customer_notes'] ?? json['notes']) as String?,
       status: json['status'] as String,
@@ -136,9 +204,7 @@ class PawnRequestModel {
       updatedAt: json['updated_at'] != null
           ? DateTime.parse(json['updated_at'] as String)
           : null,
-      photos: (json['photos'] as List<dynamic>?)
-          ?.map((e) => e as String)
-          .toList(),
+      photos: photosList.isNotEmpty ? photosList : null,
     );
   }
 
@@ -200,5 +266,132 @@ class PawnRequestModel {
     }
   }
 
+  bool get isHomePickup => serviceMethod == 'HOME_PICKUP';
+
+  String get displayServiceMethod =>
+      serviceMethodLabel ?? (isHomePickup ? 'Jemput ke Rumah' : 'Datang ke Cabang');
+
   bool get canCancel => status.toUpperCase() == 'PENDING';
+}
+
+class TrackingPoint {
+  final double latitude;
+  final double longitude;
+  final String? recordedAt;
+
+  TrackingPoint({
+    required this.latitude,
+    required this.longitude,
+    this.recordedAt,
+  });
+
+  factory TrackingPoint.fromJson(Map<String, dynamic> json) {
+    return TrackingPoint(
+      latitude: (json['latitude'] as num).toDouble(),
+      longitude: (json['longitude'] as num).toDouble(),
+      recordedAt: json['recorded_at']?.toString(),
+    );
+  }
+}
+
+class PawnRequestTrackingModel {
+  final String requestCode;
+  final String status;
+  final String serviceMethod;
+  final String serviceMethodLabel;
+  final String? visitStatus;
+  final String? visitStatusLabel;
+  final String? pickupAddress;
+  final double? pickupLatitude;
+  final double? pickupLongitude;
+  final String? pickupScheduleFormatted;
+  final String? pickupNotes;
+  final double? pickupDistanceKm;
+  final String? branchName;
+  final String? branchCode;
+  final String? branchAddress;
+  final double? branchLatitude;
+  final double? branchLongitude;
+  final String? parentBranchName;
+  final String? parentBranchAddress;
+  final double? parentBranchLatitude;
+  final double? parentBranchLongitude;
+  final String? officerName;
+  final double? officerLatitude;
+  final double? officerLongitude;
+  final String? officerUpdatedAgo;
+  final double? distanceToCustomerKm;
+  final List<TrackingPoint> trail;
+
+  PawnRequestTrackingModel({
+    required this.requestCode,
+    required this.status,
+    required this.serviceMethod,
+    required this.serviceMethodLabel,
+    this.visitStatus,
+    this.visitStatusLabel,
+    this.pickupAddress,
+    this.pickupLatitude,
+    this.pickupLongitude,
+    this.pickupScheduleFormatted,
+    this.pickupNotes,
+    this.pickupDistanceKm,
+    this.branchName,
+    this.branchCode,
+    this.branchAddress,
+    this.branchLatitude,
+    this.branchLongitude,
+    this.parentBranchName,
+    this.parentBranchAddress,
+    this.parentBranchLatitude,
+    this.parentBranchLongitude,
+    this.officerName,
+    this.officerLatitude,
+    this.officerLongitude,
+    this.officerUpdatedAgo,
+    this.distanceToCustomerKm,
+    this.trail = const [],
+  });
+
+  factory PawnRequestTrackingModel.fromJson(Map<String, dynamic> json) {
+    final pickup = json['pickup'] as Map<String, dynamic>? ?? {};
+    final branch = json['branch'] as Map<String, dynamic>?;
+    final parent = branch?['parent_branch'] as Map<String, dynamic>?;
+    final officer = json['officer'] as Map<String, dynamic>?;
+    final officerLoc = json['officer_location'] as Map<String, dynamic>?;
+    final rawTrail = json['trail'] as List<dynamic>? ?? [];
+
+    return PawnRequestTrackingModel(
+      requestCode: json['request_code']?.toString() ?? '',
+      status: json['status']?.toString() ?? '',
+      serviceMethod: json['service_method']?.toString() ?? 'BRANCH_VISIT',
+      serviceMethodLabel: json['service_method_label']?.toString() ?? 'Datang ke Cabang',
+      visitStatus: json['visit_status']?.toString(),
+      visitStatusLabel: json['visit_status_label']?.toString(),
+      pickupAddress: pickup['address']?.toString(),
+      pickupLatitude: (pickup['latitude'] as num?)?.toDouble(),
+      pickupLongitude: (pickup['longitude'] as num?)?.toDouble(),
+      pickupScheduleFormatted: pickup['schedule_formatted']?.toString(),
+      pickupNotes: pickup['notes']?.toString(),
+      pickupDistanceKm: (pickup['distance_km'] as num?)?.toDouble(),
+      branchName: branch?['name']?.toString(),
+      branchCode: branch?['code']?.toString(),
+      branchAddress: branch?['address']?.toString(),
+      branchLatitude: (branch?['latitude'] as num?)?.toDouble(),
+      branchLongitude: (branch?['longitude'] as num?)?.toDouble(),
+      parentBranchName: parent?['name']?.toString(),
+      parentBranchAddress: parent?['address']?.toString(),
+      parentBranchLatitude: (parent?['latitude'] as num?)?.toDouble(),
+      parentBranchLongitude: (parent?['longitude'] as num?)?.toDouble(),
+      officerName: officer?['name']?.toString(),
+      officerLatitude: (officerLoc?['latitude'] as num?)?.toDouble(),
+      officerLongitude: (officerLoc?['longitude'] as num?)?.toDouble(),
+      officerUpdatedAgo: officerLoc?['updated_ago']?.toString(),
+      distanceToCustomerKm: (officerLoc?['distance_to_customer_km'] as num?)?.toDouble(),
+      trail: rawTrail
+          .whereType<Map<String, dynamic>>()
+          .map(TrackingPoint.fromJson)
+          .toList(),
+    );
+  }
 }

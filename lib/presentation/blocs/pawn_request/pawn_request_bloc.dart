@@ -42,6 +42,12 @@ class SubmitPawnRequest extends PawnRequestEvent {
   final double? estimatedValue;
   final double loanAmount;
   final int? preferredBranchId;
+  final String serviceMethod;
+  final String? pickupAddress;
+  final double? pickupLatitude;
+  final double? pickupLongitude;
+  final String? pickupSchedule;
+  final String? pickupNotes;
   final String? notes;
   final List<File> photos;
 
@@ -53,6 +59,12 @@ class SubmitPawnRequest extends PawnRequestEvent {
     this.estimatedValue,
     required this.loanAmount,
     this.preferredBranchId,
+    this.serviceMethod = 'BRANCH_VISIT',
+    this.pickupAddress,
+    this.pickupLatitude,
+    this.pickupLongitude,
+    this.pickupSchedule,
+    this.pickupNotes,
     this.notes,
     required this.photos,
   });
@@ -66,6 +78,12 @@ class SubmitPawnRequest extends PawnRequestEvent {
         estimatedValue,
         loanAmount,
         preferredBranchId,
+        serviceMethod,
+        pickupAddress,
+        pickupLatitude,
+        pickupLongitude,
+        pickupSchedule,
+        pickupNotes,
         notes,
         photos,
       ];
@@ -233,6 +251,12 @@ class PawnRequestBloc extends Bloc<PawnRequestEvent, PawnRequestState> {
         estimatedValue: event.estimatedValue,
         loanAmount: event.loanAmount,
         preferredBranchId: event.preferredBranchId,
+        serviceMethod: event.serviceMethod,
+        pickupAddress: event.pickupAddress,
+        pickupLatitude: event.pickupLatitude,
+        pickupLongitude: event.pickupLongitude,
+        pickupSchedule: event.pickupSchedule,
+        pickupNotes: event.pickupNotes,
         notes: event.notes,
         photos: event.photos,
       );

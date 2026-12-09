@@ -2,7 +2,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:geocoding/geocoding.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 import '../../../config/theme/app_colors.dart';
 import '../../../core/widgets/app_input_styles.dart';
 import '../../../data/models/product_model.dart';
@@ -35,11 +38,18 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
   final _estimatedValueController = TextEditingController();
   final _requestedAmountController = TextEditingController();
   final _notesController = TextEditingController();
+  final _pickupAddressController = TextEditingController();
+  final _pickupNotesController = TextEditingController();
 
   // Selected values
   int? _selectedProductId;
   int? _selectedCategoryId;
   int? _selectedBranchId;
+  String _serviceMethod = 'BRANCH_VISIT';
+  double? _pickupLatitude;
+  double? _pickupLongitude;
+  DateTime? _pickupSchedule;
+  bool _isGettingLocation = false;
   bool _agreeTerms = false;
 
   // Photos
@@ -153,12 +163,164 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
     _estimatedValueController.dispose();
     _requestedAmountController.dispose();
     _notesController.dispose();
+    _pickupAddressController.dispose();
+    _pickupNotesController.dispose();
     super.dispose();
+  }
+
+  double? _distanceToBranchKm(BranchModel branch) {
+    if (_pickupLatitude == null ||
+        _pickupLongitude == null ||
+        branch.latitude == null ||
+        branch.longitude == null) {
+      return null;
+    }
+    return Geolocator.distanceBetween(
+          _pickupLatitude!,
+          _pickupLongitude!,
+          branch.latitude!,
+          branch.longitude!,
+        ) /
+        1000.0;
+  }
+
+  Future<void> _fetchPickupLocation() async {
+    setState(() => _isGettingLocation = true);
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Aktifkan GPS perangkat untuk mengambil lokasi jemput')),
+          );
+        }
+        return;
+      }
+
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Izin lokasi diperlukan untuk layanan jemput ke rumah')),
+          );
+        }
+        return;
+      }
+
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 15),
+        ),
+      );
+
+      String? resolvedAddress;
+      try {
+        final placemarks = await placemarkFromCoordinates(position.latitude, position.longitude);
+        if (placemarks.isNotEmpty) {
+          final p = placemarks.first;
+          resolvedAddress = [
+            p.street,
+            p.subLocality,
+            p.locality,
+            p.subAdministrativeArea,
+          ].where((e) => e != null && e.isNotEmpty).join(', ');
+        }
+      } catch (_) {}
+
+      // Cari cabang terdekat yang memiliki koordinat
+      BranchModel? nearestBranch;
+      double? nearestDist;
+      for (final b in _branches) {
+        if (b.latitude != null && b.longitude != null) {
+          final dist = Geolocator.distanceBetween(
+                position.latitude,
+                position.longitude,
+                b.latitude!,
+                b.longitude!,
+              ) /
+              1000.0;
+          if (nearestDist == null || dist < nearestDist) {
+            nearestDist = dist;
+            nearestBranch = b;
+          }
+        }
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _pickupLatitude = position.latitude;
+        _pickupLongitude = position.longitude;
+        if (_pickupAddressController.text.trim().isEmpty &&
+            resolvedAddress != null &&
+            resolvedAddress.isNotEmpty) {
+          _pickupAddressController.text = resolvedAddress;
+        }
+        if (nearestBranch != null) {
+          _selectedBranchId = nearestBranch.id;
+        }
+      });
+
+      if (nearestDist != null && nearestDist > 15.0 && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: Colors.orange.shade800,
+            content: Text(
+              'Jarak ke cabang terdekat ${nearestDist.toStringAsFixed(1)} km (maksimal 15 km untuk jemput).',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal mendapatkan lokasi: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isGettingLocation = false);
+    }
+  }
+
+  Future<void> _pickSchedule() async {
+    final now = DateTime.now();
+    final date = await showDatePicker(
+      context: context,
+      initialDate: _pickupSchedule ?? now,
+      firstDate: now,
+      lastDate: now.add(const Duration(days: 14)),
+    );
+    if (date == null || !mounted) return;
+
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_pickupSchedule ?? now.add(const Duration(hours: 2))),
+    );
+    if (time == null || !mounted) return;
+
+    setState(() {
+      _pickupSchedule = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    });
   }
 
   void _nextStep() {
     if (_currentStep == 1) {
       if (_formKey.currentState?.validate() ?? false) {
+        if (_serviceMethod == 'HOME_PICKUP' && _selectedBranchId != null) {
+          final branch = _branches.where((b) => b.id == _selectedBranchId).firstOrNull;
+          final dist = branch != null ? _distanceToBranchKm(branch) : null;
+          if (dist != null && dist > 15.0) {
+            _showValueLimitAlert(
+              'Di Luar Radius Jemput',
+              'Lokasi penjemputan berjarak ${dist.toStringAsFixed(1)} km dari ${branch!.name} '
+                  '(maksimal radius layanan jemput 15 km). Pilih cabang lain yang lebih dekat atau gunakan metode Datang ke Cabang.',
+            );
+            return;
+          }
+        }
         setState(() => _currentStep = 2);
       }
     } else if (_currentStep == 2) {
@@ -294,6 +456,16 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
       estimatedValue: estimatedValue,
       loanAmount: loanAmount,
       preferredBranchId: _selectedBranchId,
+      serviceMethod: _serviceMethod,
+      pickupAddress: _serviceMethod == 'HOME_PICKUP' ? _pickupAddressController.text.trim() : null,
+      pickupLatitude: _serviceMethod == 'HOME_PICKUP' ? _pickupLatitude : null,
+      pickupLongitude: _serviceMethod == 'HOME_PICKUP' ? _pickupLongitude : null,
+      pickupSchedule: _serviceMethod == 'HOME_PICKUP' && _pickupSchedule != null
+          ? DateFormat('yyyy-MM-dd HH:mm:ss').format(_pickupSchedule!)
+          : null,
+      pickupNotes: _serviceMethod == 'HOME_PICKUP' && _pickupNotesController.text.trim().isNotEmpty
+          ? _pickupNotesController.text.trim()
+          : null,
       notes: _notesController.text.isNotEmpty ? _notesController.text : null,
       photos: photoFiles,
     ));
@@ -1113,11 +1285,156 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
           ),
           const SizedBox(height: 16),
 
+          // Metode Layanan (TKT-023)
+          _buildLabel('Metode Layanan *'),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _buildServiceOptionCard(
+                  value: 'BRANCH_VISIT',
+                  title: 'Datang ke Cabang',
+                  subtitle: 'Kunjungi cabang langsung',
+                  icon: Icons.storefront_outlined,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _buildServiceOptionCard(
+                  value: 'HOME_PICKUP',
+                  title: 'Jemput ke Rumah',
+                  subtitle: 'Gratis • Maks. 15 km',
+                  icon: Icons.delivery_dining_outlined,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          if (_serviceMethod == 'HOME_PICKUP') ...[
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF0FDF4),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFBBF7D0)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.location_on, size: 18, color: Color(0xFF15803D)),
+                      const SizedBox(width: 6),
+                      const Expanded(
+                        child: Text(
+                          'Detail Penjemputan Petugas (Gratis)',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF14532D),
+                          ),
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: _isGettingLocation ? null : _fetchPickupLocation,
+                        icon: _isGettingLocation
+                            ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.my_location, size: 16),
+                        label: Text(
+                          _isGettingLocation ? 'Mencari...' : 'Lokasi GPS',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_pickupLatitude != null && _pickupLongitude != null) ...[
+                    Builder(
+                      builder: (context) {
+                        final selectedBranch = _selectedBranchId != null
+                            ? _branches.where((b) => b.id == _selectedBranchId).firstOrNull
+                            : null;
+                        final dist = selectedBranch != null ? _distanceToBranchKm(selectedBranch) : null;
+                        final outOfRange = dist != null && dist > 15.0;
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: outOfRange ? const Color(0xFFFEF2F2) : Colors.white,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: outOfRange ? const Color(0xFFFECACA) : const Color(0xFFBBF7D0),
+                            ),
+                          ),
+                          child: Text(
+                            dist != null
+                                ? 'Titik GPS tersimpan • Jarak ke ${selectedBranch!.name}: ${dist.toStringAsFixed(1)} km ${outOfRange ? "(Melebihi maks. 15 km!)" : "(Dalam jangkauan)"}'
+                                : 'Titik GPS: ${_pickupLatitude!.toStringAsFixed(5)}, ${_pickupLongitude!.toStringAsFixed(5)}',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: outOfRange ? const Color(0xFFB91C1C) : const Color(0xFF15803D),
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                  TextFormField(
+                    controller: _pickupAddressController,
+                    decoration: _inputDecoration('Alamat lengkap penjemputan barang *'),
+                    maxLines: 2,
+                    validator: (value) {
+                      if (_serviceMethod == 'HOME_PICKUP' && (value == null || value.trim().isEmpty)) {
+                        return 'Alamat penjemputan wajib diisi';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  InkWell(
+                    onTap: _pickSchedule,
+                    borderRadius: BorderRadius.circular(10),
+                    child: InputDecorator(
+                      decoration: _inputDecoration('Jadwal Jemput Diinginkan (Opsional)'),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            _pickupSchedule != null
+                                ? DateFormat('dd MMM yyyy, HH:mm').format(_pickupSchedule!)
+                                : 'Pilih tanggal & jam jemput',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              color: _pickupSchedule != null ? AppColors.textPrimary : AppColors.textMuted,
+                            ),
+                          ),
+                          const Icon(Icons.calendar_today_outlined, size: 17, color: AppColors.textSecondary),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: _pickupNotesController,
+                    decoration: _inputDecoration('Patokan rumah / warna pagar (opsional)'),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
+
           // Branch Dropdown
-          _buildLabel('Cabang Preferensi'),
+          _buildLabel(_serviceMethod == 'HOME_PICKUP' ? 'Cabang Terdekat / Pelaksana' : 'Cabang Preferensi'),
           const SizedBox(height: 8),
           DropdownButtonFormField<int>(
-            value: _selectedBranchId,
+            key: ValueKey(_selectedBranchId),
+            initialValue: _selectedBranchId,
             decoration: _inputDecoration('Pilih Cabang (Opsional)'),
             isExpanded: true,
             style: const TextStyle(
@@ -1125,10 +1442,15 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
               fontSize: 14,
             ),
             items: _branches.map((b) {
+              final dist = _distanceToBranchKm(b);
+              final label = dist != null
+                  ? '${b.name} (${dist.toStringAsFixed(1)} km)'
+                  : b.name;
               return DropdownMenuItem(
                 value: b.id,
                 child: Text(
-                  b.name,
+                  label,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: AppColors.textPrimary),
                 ),
               );
@@ -1137,7 +1459,9 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
           ),
           const SizedBox(height: 4),
           Text(
-            'Cabang yang ingin Anda kunjungi untuk proses gadai',
+            _serviceMethod == 'HOME_PICKUP'
+                ? 'Radius maksimal layanan jemput ke rumah adalah 15 km dari cabang'
+                : 'Cabang yang ingin Anda kunjungi untuk proses gadai',
             style: TextStyle(
               fontSize: 11,
               color: AppColors.textMuted,
@@ -1515,6 +1839,15 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
                 isHighlighted: true,
               ),
               _buildSummaryItem('Jumlah Foto', '${_photos.length} foto'),
+              _buildSummaryItem(
+                'Metode Layanan',
+                _serviceMethod == 'HOME_PICKUP' ? 'Jemput ke Rumah (Gratis)' : 'Datang ke Cabang',
+                isHighlighted: true,
+              ),
+              if (_serviceMethod == 'HOME_PICKUP')
+                _buildSummaryItem('Alamat Jemput', _pickupAddressController.text),
+              if (_serviceMethod == 'HOME_PICKUP' && _pickupSchedule != null)
+                _buildSummaryItem('Jadwal Jemput', DateFormat('dd MMM yyyy, HH:mm').format(_pickupSchedule!)),
               _buildSummaryItem('Cabang Preferensi', _getBranchName(_selectedBranchId)),
             ],
           ),
@@ -1688,6 +2021,66 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildServiceOptionCard({
+    required String value,
+    required String title,
+    required String subtitle,
+    required IconData icon,
+  }) {
+    final isSelected = _serviceMethod == value;
+    return GestureDetector(
+      onTap: () => setState(() => _serviceMethod = value),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.primary.withValues(alpha: 0.08) : Colors.grey.shade50,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isSelected ? AppColors.primary : Colors.grey.shade300,
+            width: isSelected ? 1.8 : 1,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  icon,
+                  size: 20,
+                  color: isSelected ? AppColors.primary : AppColors.textSecondary,
+                ),
+                const Spacer(),
+                Icon(
+                  isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
+                  size: 18,
+                  color: isSelected ? AppColors.primary : Colors.grey.shade400,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              title,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: isSelected ? AppColors.primaryDark : AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              style: TextStyle(
+                fontSize: 11,
+                color: isSelected ? AppColors.primary : AppColors.textMuted,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

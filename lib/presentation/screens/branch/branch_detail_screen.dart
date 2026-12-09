@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../config/theme/app_colors.dart';
 import '../../../core/widgets/loading_widget.dart';
+import '../../../core/widgets/osm_map_widget.dart';
 import '../../../data/models/branch_model.dart';
 import '../../../data/repositories/branch_repository.dart';
 
@@ -225,7 +226,7 @@ class _BranchDetailScreenState extends State<BranchDetailScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        _branch?.code ?? '',
+                        '${_branch?.code ?? ''} • ${_branch?.displayTypeLabel ?? 'Cabang'}',
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.85),
                           fontSize: 12.5,
@@ -355,11 +356,107 @@ class _BranchDetailScreenState extends State<BranchDetailScreen> {
 
                 // Operating Hours
                 if (_branch?.operatingHours != null)
-                  _buildInfoRow(
-                    icon: Icons.access_time_outlined,
-                    label: 'Jam Operasional',
-                    value: _branch!.operatingHours!,
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _buildInfoRow(
+                      icon: Icons.access_time_outlined,
+                      label: 'Jam Operasional',
+                      value: _branch!.operatingHours!,
+                    ),
                   ),
+
+                // Kantor Induk Terkait (TKT-024)
+                if (_branch?.parentBranch != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _buildInfoRow(
+                      icon: Icons.account_balance_outlined,
+                      label: 'Kantor Induk',
+                      value: '${_branch!.parentBranch!.name} (${_branch!.parentBranch!.code})',
+                      onTap: () => Navigator.pushNamed(
+                        context,
+                        '/branches/${_branch!.parentBranch!.code}',
+                      ),
+                    ),
+                  ),
+
+                // Daftar Cabang Bawahan (jika Kantor Induk)
+                if (_branch != null && _branch!.childBranches.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Cabang di Bawah Kantor Induk',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  ..._branch!.childBranches.map((child) => InkWell(
+                        onTap: () => Navigator.pushNamed(context, '/branches/${child.code}'),
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.storefront_outlined, size: 18, color: AppColors.primary),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(child.name, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                                    if (child.address != null)
+                                      Text(child.address!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
+                                  ],
+                                ),
+                              ),
+                              const Icon(Icons.chevron_right, size: 18, color: AppColors.textMuted),
+                            ],
+                          ),
+                        ),
+                      )),
+                ],
+
+                // Peta Lokasi OpenStreetMap
+                if (_branch?.latitude != null && _branch?.longitude != null) ...[
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Peta Lokasi',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  OsmMapWidget(
+                    height: 200,
+                    pins: [
+                      OsmMapPin(
+                        latitude: _branch!.latitude!,
+                        longitude: _branch!.longitude!,
+                        label: _branch!.name,
+                        icon: _branch!.isHeadOffice ? Icons.account_balance : Icons.storefront,
+                        color: _branch!.isHeadOffice ? const Color(0xFF7C3AED) : const Color(0xFF15803D),
+                      ),
+                      if (_branch!.parentBranch?.latitude != null &&
+                          _branch!.parentBranch?.longitude != null)
+                        OsmMapPin(
+                          latitude: _branch!.parentBranch!.latitude!,
+                          longitude: _branch!.parentBranch!.longitude!,
+                          label: 'Induk: ${_branch!.parentBranch!.name}',
+                          icon: Icons.account_balance,
+                          color: const Color(0xFF7C3AED),
+                        ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

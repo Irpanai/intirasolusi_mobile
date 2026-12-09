@@ -1,12 +1,16 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:latlong2/latlong.dart';
 import '../../../config/theme/app_colors.dart';
 import '../../../core/widgets/loading_widget.dart';
 import '../../../core/widgets/error_widget.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_network_image.dart';
+import '../../../core/widgets/osm_map_widget.dart';
 import '../../../data/models/pawn_request_model.dart';
+import '../../../data/repositories/pawn_request_repository.dart';
 import '../../blocs/pawn_request/pawn_request_bloc.dart';
 
 class PawnRequestDetailScreen extends StatefulWidget {
@@ -22,10 +26,58 @@ class PawnRequestDetailScreen extends StatefulWidget {
 }
 
 class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
+  final PawnRequestRepository _trackingRepo = PawnRequestRepository();
+  PawnRequestTrackingModel? _tracking;
+  Timer? _trackingTimer;
+  bool _isRefreshingTracking = false;
+
   @override
   void initState() {
     super.initState();
     context.read<PawnRequestBloc>().add(PawnRequestLoadDetail(code: widget.requestCode));
+  }
+
+  @override
+  void dispose() {
+    _trackingTimer?.cancel();
+    super.dispose();
+  }
+
+  void _ensureTrackingPolling(PawnRequestModel request) {
+    if (!request.isHomePickup) return;
+    final st = request.status.toUpperCase();
+    final isTrackable = st == 'APPROVED' || st == 'REVIEWING' || st == 'PENDING';
+    if (!isTrackable) {
+      _trackingTimer?.cancel();
+      return;
+    }
+
+    if (_tracking == null && !_isRefreshingTracking) {
+      _fetchTracking(request.code);
+    }
+
+    _trackingTimer ??= Timer.periodic(const Duration(seconds: 8), (_) {
+      if (mounted) _fetchTracking(request.code);
+    });
+  }
+
+  Future<void> _fetchTracking(String code) async {
+    if (_isRefreshingTracking) return;
+    setState(() => _isRefreshingTracking = true);
+    try {
+      final result = await _trackingRepo.getPawnRequestTracking(code);
+      if (mounted) {
+        setState(() {
+          _tracking = result;
+        });
+      }
+    } catch (_) {
+      // Abaikan error polling sementara agar UI tetap halus
+    } finally {
+      if (mounted) {
+        setState(() => _isRefreshingTracking = false);
+      }
+    }
   }
 
   @override
@@ -66,6 +118,9 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
           }
 
           if (state is PawnRequestDetailLoaded) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) _ensureTrackingPolling(state.request);
+            });
             return _buildContent(context, state.request);
           }
 
@@ -218,6 +273,12 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
           // Collateral Info Card
           _buildCollateralCard(request),
           const SizedBox(height: 16),
+
+          // Live Tracking Petugas & Peta Lokasi (TKT-023 / TKT-024)
+          if (request.isHomePickup) ...[
+            _buildLiveTrackingCard(request),
+            const SizedBox(height: 16),
+          ],
 
           // Loan Info Card
           _buildLoanCard(request),
@@ -533,17 +594,249 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
           if (request.productName != null)
             _buildInfoRow('Produk', request.productName!),
           _buildInfoRow(
+            'Metode Layanan',
+            request.isHomePickup ? 'Jemput ke Rumah (Gratis)' : 'Datang ke Cabang',
+            valueColor: request.isHomePickup ? const Color(0xFF15803D) : null,
+            isBold: request.isHomePickup,
+          ),
+          if (request.isHomePickup && request.pickupAddress != null)
+            _buildInfoRow('Alamat Jemput', request.pickupAddress!),
+          if (request.isHomePickup && request.pickupScheduleFormatted != null)
+            _buildInfoRow('Jadwal Jemput', request.pickupScheduleFormatted!),
+          if (request.isHomePickup && request.pickupNotes != null)
+            _buildInfoRow('Patokan Rumah', request.pickupNotes!),
+          _buildInfoRow(
             'Pinjaman Diajukan',
             Formatters.formatCurrency(request.loanAmount),
             valueColor: AppColors.primary,
             isBold: true,
           ),
           if (request.branchName != null)
-            _buildInfoRow('Cabang Preferensi', request.branchName!),
+            _buildInfoRow(
+              'Cabang Layanan',
+              request.branchParentName != null
+                  ? '${request.branchName!}\n(Induk: ${request.branchParentName})'
+                  : request.branchName!,
+            ),
           if (request.notes != null && request.notes!.isNotEmpty)
             _buildInfoRow('Catatan', request.notes!),
         ],
       ),
+    );
+  }
+
+  Widget _buildLiveTrackingCard(PawnRequestModel request) {
+    final t = _tracking;
+    final visitStatus = t?.visitStatus ?? request.visitStatus ?? 'WAITING_ASSIGNMENT';
+    final visitLabel = t?.visitStatusLabel ?? request.visitStatusLabel ?? 'Menunggu Penugasan Petugas';
+    final officerName = t?.officerName ?? request.assignedOfficerName;
+    final custLat = t?.pickupLatitude ?? request.pickupLatitude;
+    final custLng = t?.pickupLongitude ?? request.pickupLongitude;
+    final brLat = t?.branchLatitude ?? request.branchLatitude;
+    final brLng = t?.branchLongitude ?? request.branchLongitude;
+    final offLat = t?.officerLatitude;
+    final offLng = t?.officerLongitude;
+    final parentLat = t?.parentBranchLatitude;
+    final parentLng = t?.parentBranchLongitude;
+
+    final pins = <OsmMapPin>[
+      if (custLat != null && custLng != null)
+        OsmMapPin(
+          latitude: custLat,
+          longitude: custLng,
+          label: 'Lokasi Anda',
+          icon: Icons.home,
+          color: const Color(0xFFDC2626),
+        ),
+      if (offLat != null && offLng != null)
+        OsmMapPin(
+          latitude: offLat,
+          longitude: offLng,
+          label: officerName ?? 'Petugas',
+          icon: Icons.delivery_dining,
+          color: const Color(0xFF15803D),
+        ),
+      if (brLat != null && brLng != null)
+        OsmMapPin(
+          latitude: brLat,
+          longitude: brLng,
+          label: t?.branchName ?? request.branchName ?? 'Cabang',
+          icon: Icons.storefront,
+          color: const Color(0xFF2563EB),
+        ),
+      if (parentLat != null && parentLng != null)
+        OsmMapPin(
+          latitude: parentLat,
+          longitude: parentLng,
+          label: 'Induk: ${t?.parentBranchName ?? ''}',
+          icon: Icons.account_balance,
+          color: const Color(0xFF7C3AED),
+        ),
+    ];
+
+    final trailPoints = (t?.trail ?? [])
+        .map((pt) => LatLng(pt.latitude, pt.longitude))
+        .toList();
+
+    final stepIndex = switch (visitStatus) {
+      'ASSIGNED' => 1,
+      'ON_THE_WAY' => 2,
+      'ARRIVED' => 3,
+      'COMPLETED' => 4,
+      _ => 0,
+    };
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFBBF7D0)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.my_location, color: Color(0xFF15803D), size: 20),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Tracking Petugas & Lokasi',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              IconButton(
+                onPressed: _isRefreshingTracking ? null : () => _fetchTracking(request.code),
+                icon: _isRefreshingTracking
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.refresh, size: 20, color: Color(0xFF15803D)),
+                tooltip: 'Perbarui Posisi',
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF0FDF4),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  visitLabel,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF14532D),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  officerName != null
+                      ? 'Petugas: $officerName${t?.officerUpdatedAgo != null ? " • Update ${t!.officerUpdatedAgo}" : ""}'
+                      : 'Menunggu cabang menugaskan petugas lapangan',
+                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                ),
+                if (t?.distanceToCustomerKm != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      'Jarak petugas ke lokasi Anda: ${t!.distanceToCustomerKm!.toStringAsFixed(1)} km',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF15803D),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          // Visit mini progress bar
+          Row(
+            children: [
+              _buildVisitStepDot('Tugas', stepIndex >= 1),
+              Expanded(child: Divider(color: stepIndex >= 2 ? AppColors.primary : Colors.grey.shade300, thickness: 2)),
+              _buildVisitStepDot('Jalan', stepIndex >= 2),
+              Expanded(child: Divider(color: stepIndex >= 3 ? AppColors.primary : Colors.grey.shade300, thickness: 2)),
+              _buildVisitStepDot('Tiba', stepIndex >= 3),
+              Expanded(child: Divider(color: stepIndex >= 4 ? AppColors.primary : Colors.grey.shade300, thickness: 2)),
+              _buildVisitStepDot('Selesai', stepIndex >= 4),
+            ],
+          ),
+          if (pins.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            OsmMapWidget(
+              pins: pins,
+              trailPoints: trailPoints,
+              height: 220,
+            ),
+            const SizedBox(height: 8),
+            const Wrap(
+              spacing: 12,
+              runSpacing: 4,
+              children: [
+                _MapLegendChip(color: Color(0xFFDC2626), label: 'Lokasi Anda'),
+                _MapLegendChip(color: Color(0xFF15803D), label: 'Petugas'),
+                _MapLegendChip(color: Color(0xFF2563EB), label: 'Cabang'),
+                _MapLegendChip(color: Color(0xFF7C3AED), label: 'Kantor Induk'),
+              ],
+            ),
+          ] else
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(
+                'Peta akan tampil otomatis setelah titik koordinat kunjungan atau posisi petugas tersedia.',
+                style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVisitStepDot(String label, bool active) {
+    return Column(
+      children: [
+        CircleAvatar(
+          radius: 10,
+          backgroundColor: active ? const Color(0xFF15803D) : Colors.grey.shade300,
+          child: Icon(
+            active ? Icons.check : Icons.circle,
+            size: active ? 12 : 6,
+            color: Colors.white,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: active ? FontWeight.w600 : FontWeight.normal,
+            color: active ? const Color(0xFF14532D) : AppColors.textMuted,
+          ),
+        ),
+      ],
     );
   }
 
@@ -978,6 +1271,29 @@ class _PhotoViewerScreenState extends State<_PhotoViewerScreen> {
           );
         },
       ),
+    );
+  }
+}
+
+class _MapLegendChip extends StatelessWidget {
+  final Color color;
+  final String label;
+
+  const _MapLegendChip({required this.color, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 9,
+          height: 9,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 4),
+        Text(label, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+      ],
     );
   }
 }

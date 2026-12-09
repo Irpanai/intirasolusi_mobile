@@ -24,26 +24,54 @@ class TransactionProductModel {
 
 class TransactionBranchModel {
   final int? id;
+  final String? code;
   final String? name;
   final String? address;
   final String? cityName;
+  final double? latitude;
+  final double? longitude;
+  final bool isHeadOffice;
+  final String? parentName;
+  final String? parentAddress;
 
-  TransactionBranchModel({this.id, this.name, this.address, this.cityName});
+  TransactionBranchModel({
+    this.id,
+    this.code,
+    this.name,
+    this.address,
+    this.cityName,
+    this.latitude,
+    this.longitude,
+    this.isHeadOffice = false,
+    this.parentName,
+    this.parentAddress,
+  });
 
   factory TransactionBranchModel.fromJson(Map<String, dynamic> json) {
+    final parent = json['parent_branch'];
     return TransactionBranchModel(
       id: json['id'] as int?,
+      code: json['code']?.toString(),
       name: json['name']?.toString(),
       address: json['address']?.toString(),
       cityName: json['city_name']?.toString(),
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
+      isHeadOffice: json['is_head_office'] == true,
+      parentName: parent is Map ? parent['name']?.toString() : null,
+      parentAddress: parent is Map ? parent['address']?.toString() : null,
     );
   }
 
   Map<String, dynamic> toJson() => {
         'id': id,
+        'code': code,
         'name': name,
         'address': address,
         'city_name': cityName,
+        'latitude': latitude,
+        'longitude': longitude,
+        'is_head_office': isHeadOffice,
       };
 }
 
@@ -356,6 +384,11 @@ class TransactionDetailModel extends TransactionModel {
   final List<TransactionHistoryModel>? history;
   final String? customerPhotoUrl;
   final String? idCardPhotoUrl;
+  final String serviceMethod;
+  final String? serviceMethodLabel;
+  final String? visitAddress;
+  final double? visitLatitude;
+  final double? visitLongitude;
 
   String? get branchAddress => branch?.address;
   String? get branchCityName => branch?.cityName;
@@ -422,6 +455,11 @@ class TransactionDetailModel extends TransactionModel {
     this.initialDueDateShort,
     this.customerPhotoUrl,
     this.idCardPhotoUrl,
+    this.serviceMethod = 'BRANCH_VISIT',
+    this.serviceMethodLabel,
+    this.visitAddress,
+    this.visitLatitude,
+    this.visitLongitude,
     this.akadClauses,
     this.collateralPhotos,
     this.history,
@@ -518,6 +556,11 @@ class TransactionDetailModel extends TransactionModel {
       extensionDueDateFormatted: json['extension_due_date_formatted']?.toString(),
       transactionDayName: json['transaction_day_name']?.toString(),
       transactionDateShort: json['transaction_date_short']?.toString(),
+      serviceMethod: json['service_method']?.toString() ?? 'BRANCH_VISIT',
+      serviceMethodLabel: json['service_method_label']?.toString(),
+      visitAddress: json['visit_address']?.toString(),
+      visitLatitude: (json['visit_latitude'] as num?)?.toDouble(),
+      visitLongitude: (json['visit_longitude'] as num?)?.toDouble(),
       dueDateShort: json['due_date_short']?.toString(),
       initialDueDateShort: json['initial_due_date_short']?.toString(),
       customerPhotoUrl: ImageUtils.resolveImageUrl(json['customer_photo_url']?.toString() ?? json['customer_photo']?.toString()),

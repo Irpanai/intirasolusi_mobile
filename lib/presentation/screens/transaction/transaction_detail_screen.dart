@@ -10,6 +10,7 @@ import '../../../core/widgets/status_badge.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/image_utils.dart';
 import '../../../core/widgets/app_network_image.dart';
+import '../../../core/widgets/osm_map_widget.dart';
 import '../../../data/models/transaction_model.dart';
 
 class TransactionDetailScreen extends StatefulWidget {
@@ -176,6 +177,10 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
 
         // Data Akad Card
         _buildAkadCard(tx),
+        const SizedBox(height: 14),
+
+        // Informasi Lokasi Transaksi/Kunjungan & Cabang/Induk (TKT-024)
+        _buildLocationAndHierarchyCard(tx),
         const SizedBox(height: 14),
 
         // Informasi Agunan & Foto
@@ -412,6 +417,58 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
               ],
             ],
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLocationAndHierarchyCard(TransactionDetailModel tx) {
+    final pins = <OsmMapPin>[
+      if (tx.visitLatitude != null && tx.visitLongitude != null)
+        OsmMapPin(
+          latitude: tx.visitLatitude!,
+          longitude: tx.visitLongitude!,
+          label: 'Lokasi Kunjungan',
+          icon: Icons.home,
+          color: const Color(0xFFDC2626),
+        ),
+      if (tx.branch?.latitude != null && tx.branch?.longitude != null)
+        OsmMapPin(
+          latitude: tx.branch!.latitude!,
+          longitude: tx.branch!.longitude!,
+          label: tx.branch?.name ?? 'Cabang',
+          icon: tx.branch?.isHeadOffice == true ? Icons.account_balance : Icons.storefront,
+          color: const Color(0xFF15803D),
+        ),
+    ];
+
+    return _buildSectionCard(
+      title: 'Lokasi Layanan, Cabang & Induk',
+      icon: Icons.location_on_outlined,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildInfoRow(
+            'Metode Layanan',
+            tx.serviceMethodLabel ??
+                (tx.serviceMethod == 'HOME_PICKUP' ? 'Jemput ke Rumah' : 'Datang ke Cabang'),
+            isBold: true,
+          ),
+          if (tx.visitAddress != null && tx.visitAddress!.isNotEmpty)
+            _buildInfoRow('Lokasi Kunjungan', tx.visitAddress!),
+          if (tx.branch?.name != null)
+            _buildInfoRow(
+              tx.branch?.isHeadOffice == true ? 'Kantor Induk' : 'Cabang Pelaksana',
+              '${tx.branch!.name}${tx.branch?.code != null ? " (${tx.branch!.code})" : ""}',
+            ),
+          if (tx.branch?.address != null && tx.branch!.address!.isNotEmpty)
+            _buildInfoRow('Alamat Cabang', tx.branch!.address!),
+          if (tx.branch?.parentName != null && tx.branch!.parentName!.isNotEmpty)
+            _buildInfoRow('Kantor Induk', tx.branch!.parentName!),
+          if (pins.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            OsmMapWidget(pins: pins, height: 170),
+          ],
         ],
       ),
     );
