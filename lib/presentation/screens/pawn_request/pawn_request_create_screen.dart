@@ -14,6 +14,7 @@ import '../../../data/repositories/pawn_request_repository.dart';
 import '../../blocs/pawn_request/pawn_request_bloc.dart';
 import '../../../core/widgets/loading_widget.dart';
 import '../../../core/widgets/osm_map_widget.dart';
+import 'widgets/multi_camera_capture_screen.dart';
 
 class PawnRequestCreateScreen extends StatefulWidget {
   const PawnRequestCreateScreen({super.key});
@@ -358,7 +359,7 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
     } else if (_currentStep == 2) {
       if (_photos.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Minimal ambil 1 foto barang menggunakan kamera')),
+          const SnackBar(content: Text('Minimal upload atau ambil 1 foto barang')),
         );
         return;
       }
@@ -372,6 +373,28 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
     }
   }
 
+  Future<void> _pickPhotos() async {
+    if (_photos.length >= 5) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Maksimal 5 foto')),
+      );
+      return;
+    }
+
+    final List<XFile> images = await _picker.pickMultiImage(
+      maxWidth: 1920,
+      maxHeight: 1920,
+      imageQuality: 85,
+    );
+
+    if (images.isNotEmpty && mounted) {
+      final remaining = 5 - _photos.length;
+      setState(() {
+        _photos.addAll(images.take(remaining));
+      });
+    }
+  }
+
   Future<void> _takePhoto() async {
     if (_photos.length >= 5) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -380,16 +403,20 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
       return;
     }
 
-    final XFile? image = await _picker.pickImage(
-      source: ImageSource.camera,
-      maxWidth: 1920,
-      maxHeight: 1920,
-      imageQuality: 85,
+    final List<XFile>? captured = await Navigator.push<List<XFile>>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MultiCameraCaptureScreen(
+          maxPhotos: 5,
+          existingCount: _photos.length,
+        ),
+      ),
     );
 
-    if (image != null) {
+    if (captured != null && captured.isNotEmpty && mounted) {
+      final remaining = 5 - _photos.length;
       setState(() {
-        _photos.add(image);
+        _photos.addAll(captured.take(remaining));
       });
     }
   }
@@ -1584,7 +1611,7 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
         ),
         const SizedBox(height: 12),
         const Text(
-          'Foto Barang Secara Langsung',
+          'Foto Barang Jaminan',
           style: TextStyle(
             fontWeight: FontWeight.w600,
             fontSize: 16,
@@ -1592,7 +1619,7 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
         ),
         const SizedBox(height: 4),
         Text(
-          'Ambil foto barang langsung dengan kamera (real-time, tanpa upload galeri)',
+          'Upload dari galeri atau foto langsung multi-foto via kamera',
           textAlign: TextAlign.center,
           style: TextStyle(
             color: AppColors.textSecondary,
@@ -1650,63 +1677,120 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
           const SizedBox(height: 16),
         ],
 
-        // Live Camera Capture Area
+        // Upload Galeri + Kamera Multi-Foto
         if (_photos.length < 5) ...[
-          GestureDetector(
-            onTap: _takePhoto,
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 24),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF0FDF4),
-                border: Border.all(
-                  color: const Color(0xFF86EFAC),
-                  width: 1.5,
+          Row(
+            children: [
+              Expanded(
+                child: GestureDetector(
+                  onTap: _pickPhotos,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      border: Border.all(
+                        color: const Color(0xFFCBD5E1),
+                        width: 1.4,
+                      ),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Column(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFF0FDF4),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.photo_library_outlined,
+                            size: 26,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Upload Galeri',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Color(0xFF1E293B),
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Pilih multi foto',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: AppColors.textMuted,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                borderRadius: BorderRadius.circular(16),
               ),
-              child: Column(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
+              const SizedBox(width: 12),
+              Expanded(
+                child: GestureDetector(
+                  onTap: _takePhoto,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF0FDF4),
+                      border: Border.all(
+                        color: const Color(0xFF86EFAC),
+                        width: 1.5,
+                      ),
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                    child: const Icon(
-                      Icons.camera_alt_rounded,
-                      size: 32,
-                      color: AppColors.primary,
+                    child: Column(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: const BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.camera_alt_rounded,
+                            size: 26,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Foto Kamera',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Color(0xFF14532D),
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Jepret multi foto',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  Text(
-                    _photos.isEmpty
-                        ? 'Tap untuk Ambil Foto Kamera'
-                        : 'Tambah Foto Kamera (${_photos.length}/5)',
-                    style: const TextStyle(
-                      color: Color(0xFF14532D),
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Foto langsung kondisi barang saat ini via kamera',
-                    style: TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
         ],
 
         Text(
-          'Minimal 1 foto, maksimal 5 foto kamera langsung',
+          'Minimal 1 foto, maksimal 5 foto (${_photos.length}/5 • JPG/PNG max 5MB)',
           style: TextStyle(
             fontSize: 11,
             color: AppColors.textMuted,
