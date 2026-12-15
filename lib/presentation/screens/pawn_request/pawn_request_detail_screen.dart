@@ -16,11 +16,13 @@ import '../../blocs/pawn_request/pawn_request_bloc.dart';
 class PawnRequestDetailScreen extends StatefulWidget {
   final String requestCode;
   final bool focusTracking;
+  final PawnRequestRepository? trackingRepository;
 
   const PawnRequestDetailScreen({
     super.key,
     required this.requestCode,
     this.focusTracking = false,
+    this.trackingRepository,
   });
 
   @override
@@ -28,7 +30,8 @@ class PawnRequestDetailScreen extends StatefulWidget {
 }
 
 class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
-  final PawnRequestRepository _trackingRepo = PawnRequestRepository();
+  late final PawnRequestRepository _trackingRepo =
+      widget.trackingRepository ?? PawnRequestRepository();
   final GlobalKey _trackingSectionKey = GlobalKey();
   PawnRequestTrackingModel? _tracking;
   Timer? _trackingTimer;
@@ -390,7 +393,6 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
     final statusInfo = _getStatusInfo(request.status);
 
     return Container(
-      key: _trackingSectionKey,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -595,7 +597,6 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
 
   Widget _buildCollateralCard(PawnRequestModel request) {
     return Container(
-      key: _trackingSectionKey,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -643,7 +644,6 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
 
   Widget _buildLoanCard(PawnRequestModel request) {
     return Container(
-      key: _trackingSectionKey,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -854,6 +854,22 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
                       : 'Menunggu cabang menugaskan petugas lapangan',
                   style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                 ),
+                if (offLat != null && offLng != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      'Posisi petugas: ${offLat.toStringAsFixed(5)}, ${offLng.toStringAsFixed(5)}',
+                      style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                    ),
+                  )
+                else if (officerName != null)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 2),
+                    child: Text(
+                      'Menunggu petugas mengaktifkan GPS live saat berangkat.',
+                      style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                    ),
+                  ),
                 if (t?.distanceToCustomerKm != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
@@ -978,7 +994,6 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
 
   Widget _buildPhotosCard(List<String> photos) {
     return Container(
-      key: _trackingSectionKey,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -1041,7 +1056,6 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
     final timeline = _buildTimelineData(request);
 
     return Container(
-      key: _trackingSectionKey,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
