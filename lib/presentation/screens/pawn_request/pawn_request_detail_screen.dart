@@ -15,10 +15,12 @@ import '../../blocs/pawn_request/pawn_request_bloc.dart';
 
 class PawnRequestDetailScreen extends StatefulWidget {
   final String requestCode;
+  final bool focusTracking;
 
   const PawnRequestDetailScreen({
     super.key,
     required this.requestCode,
+    this.focusTracking = false,
   });
 
   @override
@@ -27,9 +29,11 @@ class PawnRequestDetailScreen extends StatefulWidget {
 
 class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
   final PawnRequestRepository _trackingRepo = PawnRequestRepository();
+  final GlobalKey _trackingSectionKey = GlobalKey();
   PawnRequestTrackingModel? _tracking;
   Timer? _trackingTimer;
   bool _isRefreshingTracking = false;
+  bool _didAutoScrollTracking = false;
 
   @override
   void initState() {
@@ -80,6 +84,45 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
     }
   }
 
+  void _scrollToTrackingSection() {
+    final ctx = _trackingSectionKey.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(
+        ctx,
+        duration: const Duration(milliseconds: 450),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  Future<void> _onWhereIsOfficerTap(PawnRequestModel request) async {
+    _scrollToTrackingSection();
+    await _fetchTracking(request.code);
+    if (!mounted) return;
+    final t = _tracking;
+    final officerName = t?.officerName ?? request.assignedOfficerName;
+    final dist = t?.distanceToCustomerKm;
+    String msg;
+    if (t?.officerLatitude != null && t?.officerLongitude != null) {
+      msg = '${officerName ?? 'Petugas'} (${t?.visitStatusLabel ?? 'Sedang menuju lokasi'})'
+          '${dist != null ? ' • Jarak ${dist.toStringAsFixed(1)} km dari Anda' : ''}'
+          '${t?.officerUpdatedAgo != null ? ' (${t!.officerUpdatedAgo})' : ''}';
+    } else if (officerName != null) {
+      msg = '$officerName ditugaskan • Menunggu petugas mengaktifkan GPS live.';
+    } else {
+      msg = t?.visitStatusLabel ?? 'Menunggu cabang menugaskan petugas lapangan.';
+    }
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(msg),
+          backgroundColor: const Color(0xFF15803D),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -119,7 +162,12 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
 
           if (state is PawnRequestDetailLoaded) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) _ensureTrackingPolling(state.request);
+              if (!mounted) return;
+              _ensureTrackingPolling(state.request);
+              if (widget.focusTracking && !_didAutoScrollTracking && state.request.isHomePickup) {
+                _didAutoScrollTracking = true;
+                _scrollToTrackingSection();
+              }
             });
             return _buildContent(context, state.request);
           }
@@ -255,7 +303,39 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
 
           // Status Card
           _buildStatusCard(request),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
+
+          // Tombol Cepat "Di Mana Petugas?" untuk Jemput ke Rumah
+          if (request.isHomePickup &&
+              request.status.toUpperCase() != 'CANCELLED' &&
+              request.status.toUpperCase() != 'REJECTED') ...[
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: _isRefreshingTracking ? null : () => _onWhereIsOfficerTap(request),
+                icon: _isRefreshingTracking
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Icon(Icons.my_location, size: 19),
+                label: Text(
+                  _isRefreshingTracking ? 'Mencari Posisi Petugas...' : 'Di Mana Petugas?',
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF15803D),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  elevation: 0,
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+          ] else
+            const SizedBox(height: 4),
 
           // Admin Notes (if any)
           if (request.adminNotes != null && request.adminNotes!.isNotEmpty) ...[
@@ -310,6 +390,7 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
     final statusInfo = _getStatusInfo(request.status);
 
     return Container(
+      key: _trackingSectionKey,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -514,6 +595,7 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
 
   Widget _buildCollateralCard(PawnRequestModel request) {
     return Container(
+      key: _trackingSectionKey,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -561,6 +643,7 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
 
   Widget _buildLoanCard(PawnRequestModel request) {
     return Container(
+      key: _trackingSectionKey,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -639,23 +722,28 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
     final parentLat = t?.parentBranchLatitude;
     final parentLng = t?.parentBranchLongitude;
 
+    final customerPin = (custLat != null && custLng != null)
+        ? OsmMapPin(
+            latitude: custLat,
+            longitude: custLng,
+            label: 'Lokasi Anda',
+            icon: Icons.home,
+            color: const Color(0xFFDC2626),
+          )
+        : null;
+    final officerPin = (offLat != null && offLng != null)
+        ? OsmMapPin(
+            latitude: offLat,
+            longitude: offLng,
+            label: officerName ?? 'Petugas',
+            icon: Icons.delivery_dining,
+            color: const Color(0xFF15803D),
+          )
+        : null;
+
     final pins = <OsmMapPin>[
-      if (custLat != null && custLng != null)
-        OsmMapPin(
-          latitude: custLat,
-          longitude: custLng,
-          label: 'Lokasi Anda',
-          icon: Icons.home,
-          color: const Color(0xFFDC2626),
-        ),
-      if (offLat != null && offLng != null)
-        OsmMapPin(
-          latitude: offLat,
-          longitude: offLng,
-          label: officerName ?? 'Petugas',
-          icon: Icons.delivery_dining,
-          color: const Color(0xFF15803D),
-        ),
+      if (customerPin != null) customerPin,
+      if (officerPin != null) officerPin,
       if (brLat != null && brLng != null)
         OsmMapPin(
           latitude: brLat,
@@ -674,6 +762,15 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
         ),
     ];
 
+    // Fokuskan kamera pada Nasabah & Petugas (agar keduanya terlihat jelas di map)
+    final focusPins = <OsmMapPin>[
+      if (customerPin != null) customerPin,
+      if (officerPin != null) officerPin,
+    ];
+    final guideLinePoints = (customerPin != null && officerPin != null)
+        ? [LatLng(offLat!, offLng!), LatLng(custLat!, custLng!)]
+        : const <LatLng>[];
+
     final trailPoints = (t?.trail ?? [])
         .map((pt) => LatLng(pt.latitude, pt.longitude))
         .toList();
@@ -687,6 +784,7 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
     };
 
     return Container(
+      key: _trackingSectionKey,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -788,8 +886,10 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
             const SizedBox(height: 14),
             OsmMapWidget(
               pins: pins,
+              focusPins: focusPins.isNotEmpty ? focusPins : null,
+              guideLinePoints: guideLinePoints,
               trailPoints: trailPoints,
-              height: 220,
+              height: 240,
             ),
             const SizedBox(height: 8),
             const Wrap(
@@ -878,6 +978,7 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
 
   Widget _buildPhotosCard(List<String> photos) {
     return Container(
+      key: _trackingSectionKey,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -940,6 +1041,7 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
     final timeline = _buildTimelineData(request);
 
     return Container(
+      key: _trackingSectionKey,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,

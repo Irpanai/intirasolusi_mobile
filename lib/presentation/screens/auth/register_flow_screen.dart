@@ -1419,10 +1419,10 @@ class _RegisterFlowScreenState extends State<RegisterFlowScreen> {
               _confirmField(
                 controller: _namaController,
                 label: 'Nama Lengkap (sesuai KTP)',
-                hint: 'Masukkan nama lengkap',
+                hint: 'Contoh: Dr. H. Budi Santoso, S.Kom.',
                 icon: Icons.person_outline_rounded,
-                validator: (v) =>
-                    (v == null || v.isEmpty) ? 'Nama wajib diisi' : null,
+                textCapitalization: TextCapitalization.words,
+                validator: Validators.validateName,
               ),
               const SizedBox(height: 16),
 
@@ -1609,6 +1609,7 @@ class _RegisterFlowScreenState extends State<RegisterFlowScreen> {
     String? hint,
     required IconData icon,
     TextInputType? keyboard,
+    TextCapitalization textCapitalization = TextCapitalization.none,
     List<TextInputFormatter>? formatters,
     Widget? suffix,
     String? Function(String?)? validator,
@@ -1621,6 +1622,7 @@ class _RegisterFlowScreenState extends State<RegisterFlowScreen> {
         TextFormField(
           controller: controller,
           keyboardType: keyboard,
+          textCapitalization: textCapitalization,
           inputFormatters: formatters,
           validator: validator,
           decoration: AppInputStyles.inputDecoration(

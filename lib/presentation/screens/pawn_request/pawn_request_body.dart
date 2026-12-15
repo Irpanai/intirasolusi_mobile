@@ -328,6 +328,12 @@ class _PawnRequestBodyState extends State<PawnRequestBody> {
   Widget _buildRequestCard(PawnRequestModel request) {
     final iconData = _getCategoryIcon(request.collateralName);
 
+    final stUpper = request.status.toUpperCase();
+    final showWhereIsOfficer = request.isHomePickup &&
+        stUpper != 'CANCELLED' &&
+        stUpper != 'REJECTED' &&
+        stUpper != 'CONVERTED';
+
     return GestureDetector(
       onTap: () {
         Navigator.pushNamed(context, '/pawn-requests/${request.code}').then((_) {
@@ -349,70 +355,139 @@ class _PawnRequestBodyState extends State<PawnRequestBody> {
             ),
           ],
         ),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF0FDF4),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                iconData,
-                color: AppColors.primary,
-                size: 22,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    request.collateralName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
-                      color: AppColors.textPrimary,
-                    ),
+            Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF0FDF4),
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  const SizedBox(height: 3),
-                  Row(
+                  child: Icon(
+                    iconData,
+                    color: AppColors.primary,
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        request.code,
+                        request.collateralName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 11,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        '•',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Colors.grey.shade400,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        Formatters.formatCurrency(request.loanAmount),
-                        style: const TextStyle(
-                          fontSize: 12.5,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.primary,
+                          fontSize: 14,
+                          color: AppColors.textPrimary,
                         ),
+                      ),
+                      const SizedBox(height: 3),
+                      Row(
+                        children: [
+                          Text(
+                            request.code,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            '•',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.grey.shade400,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            Formatters.formatCurrency(request.loanAmount),
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(width: 8),
+                StatusBadge.fromString(request.status),
+              ],
             ),
-            const SizedBox(width: 8),
-            StatusBadge.fromString(request.status),
+            if (showWhereIsOfficer) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF0FDF4),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFBBF7D0)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.delivery_dining, size: 16, color: Color(0xFF15803D)),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        request.visitStatusLabel ?? 'Jemput ke Rumah',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF14532D),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    InkWell(
+                      onTap: () {
+                        Navigator.pushNamed(
+                          context,
+                          '/pawn-requests/${request.code}',
+                          arguments: {'focusTracking': true},
+                        ).then((_) {
+                          _loadRequests();
+                        });
+                      },
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF15803D),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.my_location, size: 13, color: Colors.white),
+                            SizedBox(width: 4),
+                            Text(
+                              'Di Mana Petugas?',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ],
         ),
       ),

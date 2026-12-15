@@ -64,15 +64,30 @@ class Validators {
     return null;
   }
 
-  // Name validation
+  // Name validation (supports titles, degrees, dots, commas, apostrophes, hyphens)
   static String? validateName(String? value) {
-    if (value == null || value.isEmpty) {
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) {
       return 'Nama wajib diisi';
     }
-    if (value.length < 3) {
-      return 'Nama minimal 3 karakter';
+    if (trimmed.length < 2) {
+      return 'Nama minimal 2 karakter';
+    }
+    if (trimmed.length > 255) {
+      return 'Nama maksimal 255 karakter';
+    }
+    if (!RegExp(r'[a-zA-Z\u00C0-\u024F]').hasMatch(trimmed)) {
+      return 'Nama harus mengandung huruf';
     }
     return null;
+  }
+
+  // Extract first alphanumeric initial safely for avatars (skips leading punctuation)
+  static String extractInitial(String? value, {String fallback = 'N'}) {
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) return fallback;
+    final match = RegExp(r'[a-zA-Z0-9\u00C0-\u024F]').firstMatch(trimmed);
+    return (match?.group(0) ?? fallback).toUpperCase();
   }
 
   // Amount validation

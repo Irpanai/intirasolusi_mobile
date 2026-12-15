@@ -191,8 +191,13 @@ class AppRoutes {
         if (settings.name?.startsWith('/pawn-requests/') == true) {
           final code = settings.name!.replaceFirst('/pawn-requests/', '');
           if (code != 'create') {
+            final args = settings.arguments as Map<String, dynamic>?;
+            final focusTracking = args?['focusTracking'] == true;
             return MaterialPageRoute(
-              builder: (_) => PawnRequestDetailScreen(requestCode: code),
+              builder: (_) => PawnRequestDetailScreen(
+                requestCode: code,
+                focusTracking: focusTracking,
+              ),
             );
           }
         }

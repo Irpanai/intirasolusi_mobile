@@ -331,8 +331,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
             AppTextField(
               controller: _nameController,
               label: 'Nama Lengkap',
-              hint: 'Masukkan nama lengkap',
+              hint: 'Contoh: Dr. H. Budi Santoso, S.Kom.',
               prefixIcon: Icons.person_outlined,
+              required: true,
+              textCapitalization: TextCapitalization.words,
               textInputAction: TextInputAction.next,
               validator: Validators.validateName,
             ),
@@ -345,6 +347,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               hint: 'Masukkan email',
               keyboardType: TextInputType.emailAddress,
               prefixIcon: Icons.email_outlined,
+              required: true,
               textInputAction: TextInputAction.next,
               validator: Validators.validateEmail,
             ),
@@ -357,6 +360,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               hint: '08xxxxxxxxxx',
               keyboardType: TextInputType.phone,
               prefixIcon: Icons.phone_outlined,
+              required: true,
               textInputAction: TextInputAction.next,
               validator: Validators.validatePhone,
             ),
@@ -369,6 +373,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               hint: 'Minimal 6 karakter',
               obscureText: _obscurePassword,
               prefixIcon: Icons.lock_outlined,
+              required: true,
               textInputAction: TextInputAction.next,
               suffixIcon: IconButton(
                 icon: Icon(
@@ -392,6 +397,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               hint: 'Ulangi password',
               obscureText: _obscureConfirmPassword,
               prefixIcon: Icons.lock_outlined,
+              required: true,
               textInputAction: TextInputAction.done,
               suffixIcon: IconButton(
                 icon: Icon(
@@ -420,6 +426,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               hint: '16 digit NIK sesuai KTP',
               keyboardType: TextInputType.number,
               prefixIcon: Icons.credit_card_outlined,
+              required: true,
               maxLength: 16,
               validator: (value) {
                 if (value == null || value.isEmpty) return 'NIK wajib diisi';

@@ -4,6 +4,7 @@ import '../../../config/theme/app_colors.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/gradient_header.dart';
 import '../../../core/widgets/app_input_styles.dart';
+import '../../../core/utils/validators.dart';
 import '../../../data/repositories/location_repository.dart';
 import '../../../data/models/location_model.dart';
 import '../../blocs/auth/auth_bloc.dart';
@@ -23,6 +24,7 @@ class _ProfileCompleteScreenState extends State<ProfileCompleteScreen> {
   final _locationRepository = LocationRepository();
 
   // Form controllers
+  final _nameController = TextEditingController();
   final _nikController = TextEditingController();
   final _birthPlaceController = TextEditingController();
   final _phoneController = TextEditingController();
@@ -91,6 +93,7 @@ class _ProfileCompleteScreenState extends State<ProfileCompleteScreen> {
     if (authState is AuthAuthenticated) {
       final user = authState.user;
       final customer = user.customer;
+      _nameController.text = user.name;
       
       // Pre-fill phone from user data or initial phone from registration
       if (user.phone != null && user.phone!.isNotEmpty) {
@@ -178,6 +181,7 @@ class _ProfileCompleteScreenState extends State<ProfileCompleteScreen> {
   @override
   void dispose() {
     _scrollController.dispose();
+    _nameController.dispose();
     _nikController.dispose();
     _birthPlaceController.dispose();
     _phoneController.dispose();
@@ -335,6 +339,7 @@ class _ProfileCompleteScreenState extends State<ProfileCompleteScreen> {
 
       // Submit to API via BLoC
       final profileData = {
+        'name': _nameController.text.trim(),
         // NIK is hidden temporarily, only include if not empty
         if (_nikController.text.isNotEmpty) 'nik': _nikController.text,
         'birth_place': _birthPlaceController.text,
@@ -485,6 +490,17 @@ class _ProfileCompleteScreenState extends State<ProfileCompleteScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 8),
+
+            // Nama Lengkap
+            _buildLabel('Nama Lengkap (sesuai KTP)', required: true),
+            const SizedBox(height: 8),
+            TextFormField(
+              controller: _nameController,
+              decoration: _inputDecoration('Contoh: Dr. H. Budi Santoso, S.Kom.'),
+              textCapitalization: TextCapitalization.words,
+              validator: Validators.validateName,
+            ),
+            const SizedBox(height: 16),
 
             // NIK - Hidden temporarily
             // _buildLabel('NIK (No. KTP)', required: true),
@@ -711,16 +727,23 @@ class _ProfileCompleteScreenState extends State<ProfileCompleteScreen> {
             const SizedBox(height: 16),
 
             // Occupation
-            _buildLabel('Pekerjaan'),
+            _buildLabel('Pekerjaan', required: true),
             const SizedBox(height: 8),
             TextFormField(
               controller: _occupationController,
               decoration: _inputDecoration('Karyawan Swasta, Wiraswasta, dll'),
+              textCapitalization: TextCapitalization.words,
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return 'Pekerjaan wajib diisi';
+                }
+                return null;
+              },
             ),
             const SizedBox(height: 12),
 
             // Monthly Income
-            _buildLabel('Penghasilan Bulanan'),
+            _buildLabel('Penghasilan Bulanan', required: true),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               value: _incomeOptions.contains(_selectedMonthlyIncome) ? _selectedMonthlyIncome : null,
@@ -733,6 +756,7 @@ class _ProfileCompleteScreenState extends State<ProfileCompleteScreen> {
                 );
               }).toList(),
               onChanged: (value) => setState(() => _selectedMonthlyIncome = value),
+              validator: (value) => value == null ? 'Pilih penghasilan bulanan' : null,
             ),
             const SizedBox(height: 24),
 
@@ -741,16 +765,19 @@ class _ProfileCompleteScreenState extends State<ProfileCompleteScreen> {
             const SizedBox(height: 16),
 
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildLabel('Nama'),
+                      _buildLabel('Nama', required: true),
                       const SizedBox(height: 8),
                       TextFormField(
                         controller: _emergencyNameController,
                         decoration: _inputDecoration('Nama lengkap'),
+                        textCapitalization: TextCapitalization.words,
+                        validator: Validators.validateName,
                       ),
                     ],
                   ),
@@ -760,11 +787,18 @@ class _ProfileCompleteScreenState extends State<ProfileCompleteScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildLabel('Hubungan'),
+                      _buildLabel('Hubungan', required: true),
                       const SizedBox(height: 8),
                       TextFormField(
                         controller: _emergencyRelationController,
                         decoration: _inputDecoration('Suami, Istri, dll'),
+                        textCapitalization: TextCapitalization.words,
+                        validator: (value) {
+                          if (value == null || value.trim().isEmpty) {
+                            return 'Hubungan wajib diisi';
+                          }
+                          return null;
+                        },
                       ),
                     ],
                   ),
@@ -773,12 +807,18 @@ class _ProfileCompleteScreenState extends State<ProfileCompleteScreen> {
             ),
             const SizedBox(height: 12),
 
-            _buildLabel('No. Telepon'),
+            _buildLabel('No. Telepon', required: true),
             const SizedBox(height: 8),
             TextFormField(
               controller: _emergencyPhoneController,
               decoration: _inputDecoration('08123456789'),
               keyboardType: TextInputType.phone,
+              validator: (value) {
+                final trimmed = value?.trim() ?? '';
+                if (trimmed.isEmpty) return 'No. telepon darurat wajib diisi';
+                if (trimmed.length < 10) return 'No. telepon tidak valid';
+                return null;
+              },
             ),
             const SizedBox(height: 32),
 

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../../config/theme/app_colors.dart';
 import '../../../core/widgets/gradient_header.dart';
 import '../../../core/services/ktp_ocr_service.dart';
+import '../../../core/utils/validators.dart';
 import 'ktp_npwp_scanner_screen.dart'; // for KtpScanResult
 
 class KtpKonfirmasiScreen extends StatefulWidget {
@@ -262,11 +263,11 @@ class KtpKonfirmasiScreenState extends State<KtpKonfirmasiScreen> {
                   _buildField(
                     controller: _namaController,
                     label: 'Nama Lengkap *',
-                    hint: 'Sesuai KTP',
+                    hint: 'Contoh: Dr. H. Budi Santoso, S.Kom.',
                     icon: Icons.person_outline,
                     isOcr: true,
-                    validator: (v) =>
-                        (v == null || v.isEmpty) ? 'Nama wajib diisi' : null,
+                    textCapitalization: TextCapitalization.words,
+                    validator: Validators.validateName,
                   ),
 
                   // Tempat Lahir — input manual

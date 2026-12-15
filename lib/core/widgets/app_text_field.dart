@@ -22,6 +22,7 @@ class AppTextField extends StatelessWidget {
   final bool required;
   final VoidCallback? onTap;
   final TextInputAction? textInputAction;
+  final TextCapitalization textCapitalization;
   final FocusNode? focusNode;
 
   const AppTextField({
@@ -46,6 +47,7 @@ class AppTextField extends StatelessWidget {
     this.required = false,
     this.onTap,
     this.textInputAction,
+    this.textCapitalization = TextCapitalization.none,
     this.focusNode,
   });
 
@@ -69,6 +71,7 @@ class AppTextField extends StatelessWidget {
           readOnly: readOnly,
           onTap: onTap,
           textInputAction: textInputAction,
+          textCapitalization: textCapitalization,
           focusNode: focusNode,
           style: const TextStyle(
             fontSize: 14,

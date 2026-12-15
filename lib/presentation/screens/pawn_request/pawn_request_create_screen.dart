@@ -13,6 +13,7 @@ import '../../../data/models/branch_model.dart';
 import '../../../data/repositories/pawn_request_repository.dart';
 import '../../blocs/pawn_request/pawn_request_bloc.dart';
 import '../../../core/widgets/loading_widget.dart';
+import '../../../core/widgets/osm_map_widget.dart';
 
 class PawnRequestCreateScreen extends StatefulWidget {
   const PawnRequestCreateScreen({super.key});
@@ -306,19 +307,50 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
     });
   }
 
-  void _nextStep() {
+  Future<void> _nextStep() async {
     if (_currentStep == 1) {
       if (_formKey.currentState?.validate() ?? false) {
-        if (_serviceMethod == 'HOME_PICKUP' && _selectedBranchId != null) {
-          final branch = _branches.where((b) => b.id == _selectedBranchId).firstOrNull;
-          final dist = branch != null ? _distanceToBranchKm(branch) : null;
-          if (dist != null && dist > 15.0) {
-            _showValueLimitAlert(
-              'Di Luar Radius Jemput',
-              'Lokasi penjemputan berjarak ${dist.toStringAsFixed(1)} km dari ${branch!.name} '
-                  '(maksimal radius layanan jemput 15 km). Pilih cabang lain yang lebih dekat atau gunakan metode Datang ke Cabang.',
+        if (_serviceMethod == 'HOME_PICKUP') {
+          // Fallback geocode dari alamat jika koordinat GPS belum tersimpan
+          if ((_pickupLatitude == null || _pickupLongitude == null) &&
+              _pickupAddressController.text.trim().isNotEmpty) {
+            try {
+              final locations = await locationFromAddress(_pickupAddressController.text.trim());
+              if (locations.isNotEmpty && mounted) {
+                setState(() {
+                  _pickupLatitude = locations.first.latitude;
+                  _pickupLongitude = locations.first.longitude;
+                });
+              }
+            } catch (_) {}
+          }
+
+          if (!mounted) return;
+          if (_pickupLatitude == null || _pickupLongitude == null) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: const Text('Titik lokasi GPS rumah belum terdeteksi. Tekan tombol "Lokasi GPS" agar petugas mengetahui lokasi Anda.'),
+                action: SnackBarAction(
+                  label: 'Ambil GPS',
+                  textColor: Colors.white,
+                  onPressed: _fetchPickupLocation,
+                ),
+              ),
             );
             return;
+          }
+
+          if (_selectedBranchId != null) {
+            final branch = _branches.where((b) => b.id == _selectedBranchId).firstOrNull;
+            final dist = branch != null ? _distanceToBranchKm(branch) : null;
+            if (dist != null && dist > 15.0) {
+              _showValueLimitAlert(
+                'Di Luar Radius Jemput',
+                'Lokasi penjemputan berjarak ${dist.toStringAsFixed(1)} km dari ${branch!.name} '
+                    '(maksimal radius layanan jemput 15 km). Pilih cabang lain yang lebih dekat atau gunakan metode Datang ke Cabang.',
+              );
+              return;
+            }
           }
         }
         setState(() => _currentStep = 2);
@@ -326,7 +358,7 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
     } else if (_currentStep == 2) {
       if (_photos.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Minimal upload 1 foto barang')),
+          const SnackBar(content: Text('Minimal ambil 1 foto barang menggunakan kamera')),
         );
         return;
       }
@@ -337,28 +369,6 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
   void _prevStep() {
     if (_currentStep > 1) {
       setState(() => _currentStep--);
-    }
-  }
-
-  Future<void> _pickPhotos() async {
-    if (_photos.length >= 5) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Maksimal 5 foto')),
-      );
-      return;
-    }
-
-    final List<XFile> images = await _picker.pickMultiImage(
-      maxWidth: 1920,
-      maxHeight: 1920,
-      imageQuality: 85,
-    );
-
-    if (images.isNotEmpty) {
-      final remaining = 5 - _photos.length;
-      setState(() {
-        _photos.addAll(images.take(remaining));
-      });
     }
   }
 
@@ -1360,28 +1370,71 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
                             : null;
                         final dist = selectedBranch != null ? _distanceToBranchKm(selectedBranch) : null;
                         final outOfRange = dist != null && dist > 15.0;
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: outOfRange ? const Color(0xFFFEF2F2) : Colors.white,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: outOfRange ? const Color(0xFFFECACA) : const Color(0xFFBBF7D0),
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            OsmMapWidget(
+                              pins: [
+                                OsmMapPin(
+                                  latitude: _pickupLatitude!,
+                                  longitude: _pickupLongitude!,
+                                  label: 'Lokasi Jemput Anda',
+                                  icon: Icons.home,
+                                  color: const Color(0xFFDC2626),
+                                ),
+                                if (selectedBranch != null &&
+                                    selectedBranch.latitude != null &&
+                                    selectedBranch.longitude != null)
+                                  OsmMapPin(
+                                    latitude: selectedBranch.latitude!,
+                                    longitude: selectedBranch.longitude!,
+                                    label: selectedBranch.name,
+                                    icon: Icons.storefront,
+                                    color: const Color(0xFF2563EB),
+                                  ),
+                              ],
+                              height: 150,
+                              borderRadius: 10,
                             ),
-                          ),
-                          child: Text(
-                            dist != null
-                                ? 'Titik GPS tersimpan • Jarak ke ${selectedBranch!.name}: ${dist.toStringAsFixed(1)} km ${outOfRange ? "(Melebihi maks. 15 km!)" : "(Dalam jangkauan)"}'
-                                : 'Titik GPS: ${_pickupLatitude!.toStringAsFixed(5)}, ${_pickupLongitude!.toStringAsFixed(5)}',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: outOfRange ? const Color(0xFFB91C1C) : const Color(0xFF15803D),
-                              fontWeight: FontWeight.w500,
+                            const SizedBox(height: 8),
+                            Container(
+                              margin: const EdgeInsets.only(bottom: 10),
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: outOfRange ? const Color(0xFFFEF2F2) : Colors.white,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: outOfRange ? const Color(0xFFFECACA) : const Color(0xFFBBF7D0),
+                                ),
+                              ),
+                              child: Text(
+                                dist != null
+                                    ? 'Titik GPS tersimpan • Jarak ke ${selectedBranch!.name}: ${dist.toStringAsFixed(1)} km ${outOfRange ? "(Melebihi maks. 15 km!)" : "(Dalam jangkauan)"}'
+                                    : 'Titik GPS tersimpan: ${_pickupLatitude!.toStringAsFixed(5)}, ${_pickupLongitude!.toStringAsFixed(5)}',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: outOfRange ? const Color(0xFFB91C1C) : const Color(0xFF15803D),
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
                             ),
-                          ),
+                          ],
                         );
                       },
+                    ),
+                  ] else if (!_isGettingLocation) ...[
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFFBEB),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: const Color(0xFFFDE68A)),
+                      ),
+                      child: const Text(
+                        'Tekan "Lokasi GPS" agar titik lokasi rumah Anda tampil di peta petugas penjemput.',
+                        style: TextStyle(fontSize: 11.5, color: Color(0xFF92400E)),
+                      ),
                     ),
                   ],
                   TextFormField(
@@ -1531,7 +1584,7 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
         ),
         const SizedBox(height: 12),
         const Text(
-          'Upload Foto Barang',
+          'Foto Barang Secara Langsung',
           style: TextStyle(
             fontWeight: FontWeight.w600,
             fontSize: 16,
@@ -1539,7 +1592,8 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
         ),
         const SizedBox(height: 4),
         Text(
-          'Foto yang jelas membantu proses review lebih cepat',
+          'Ambil foto barang langsung dengan kamera (real-time, tanpa upload galeri)',
+          textAlign: TextAlign.center,
           style: TextStyle(
             color: AppColors.textSecondary,
             fontSize: 13,
@@ -1596,17 +1650,17 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
           const SizedBox(height: 16),
         ],
 
-        // Upload Area
+        // Live Camera Capture Area
         if (_photos.length < 5) ...[
           GestureDetector(
-            onTap: _pickPhotos,
+            onTap: _takePhoto,
             child: Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 24),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
+                color: const Color(0xFFF0FDF4),
                 border: Border.all(
-                  color: const Color(0xFFCBD5E1),
+                  color: const Color(0xFF86EFAC),
                   width: 1.5,
                 ),
                 borderRadius: BorderRadius.circular(16),
@@ -1615,30 +1669,32 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
                 children: [
                   Container(
                     padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF0FDF4),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
-                      Icons.cloud_upload_outlined,
+                      Icons.camera_alt_rounded,
                       size: 32,
                       color: AppColors.primary,
                     ),
                   ),
                   const SizedBox(height: 10),
-                  const Text(
-                    'Tap untuk upload foto',
-                    style: TextStyle(
-                      color: Color(0xFF1E293B),
+                  Text(
+                    _photos.isEmpty
+                        ? 'Tap untuk Ambil Foto Kamera'
+                        : 'Tambah Foto Kamera (${_photos.length}/5)',
+                    style: const TextStyle(
+                      color: Color(0xFF14532D),
                       fontWeight: FontWeight.w600,
                       fontSize: 14,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'JPG, PNG (Max 5MB per foto)',
+                    'Foto langsung kondisi barang saat ini via kamera',
                     style: TextStyle(
-                      color: AppColors.textMuted,
+                      color: AppColors.textSecondary,
                       fontSize: 12,
                     ),
                   ),
@@ -1647,20 +1703,10 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              TextButton.icon(
-                onPressed: _takePhoto,
-                icon: const Icon(Icons.camera_alt, size: 18),
-                label: const Text('Ambil Foto'),
-              ),
-            ],
-          ),
         ],
 
         Text(
-          'Minimal 1 foto, maksimal 5 foto',
+          'Minimal 1 foto, maksimal 5 foto kamera langsung',
           style: TextStyle(
             fontSize: 11,
             color: AppColors.textMuted,
@@ -2033,7 +2079,12 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
   }) {
     final isSelected = _serviceMethod == value;
     return GestureDetector(
-      onTap: () => setState(() => _serviceMethod = value),
+      onTap: () {
+        setState(() => _serviceMethod = value);
+        if (value == 'HOME_PICKUP' && _pickupLatitude == null && !_isGettingLocation) {
+          _fetchPickupLocation();
+        }
+      },
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(

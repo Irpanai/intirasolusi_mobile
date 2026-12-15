@@ -6,6 +6,7 @@ import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/loading_widget.dart';
 import '../../../core/widgets/gradient_header.dart';
 import '../../../core/widgets/app_input_styles.dart';
+import '../../../core/utils/validators.dart';
 import '../../../data/repositories/location_repository.dart';
 import '../../../data/models/location_model.dart';
 import '../../blocs/auth/auth_bloc.dart';
@@ -23,6 +24,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   final _locationRepository = LocationRepository();
 
   // Form controllers
+  final _nameController = TextEditingController();
   final _nikController = TextEditingController();
   final _birthPlaceController = TextEditingController();
   final _phoneController = TextEditingController();
@@ -110,6 +112,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   @override
   void dispose() {
     _scrollController.dispose();
+    _nameController.dispose();
     _nikController.dispose();
     _birthPlaceController.dispose();
     _phoneController.dispose();
@@ -235,6 +238,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
 
       setState(() {
         _isLoading = false;
+        _nameController.text = user.name;
         
         // Load customer data if exists
         if (customer != null) {
@@ -525,6 +529,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
 
       // Submit to API via BLoC
       final profileData = <String, dynamic>{
+        'name': _nameController.text.trim(),
         'nik': _nikController.text,
         'birth_place': _birthPlaceController.text,
         'birth_date': birthDateStr,
@@ -684,6 +689,17 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 8),
+            // Nama Lengkap
+            _buildLabel('Nama Lengkap (sesuai KTP)', required: true),
+            const SizedBox(height: 8),
+            TextFormField(
+              controller: _nameController,
+              decoration: _inputDecoration('Contoh: Dr. H. Budi Santoso, S.Kom.'),
+              textCapitalization: TextCapitalization.words,
+              validator: Validators.validateName,
+            ),
+            const SizedBox(height: 16),
+
             // NIK
             _buildLabel('NIK (No. KTP)', required: true),
             const SizedBox(height: 8),
@@ -914,16 +930,23 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
             const SizedBox(height: 16),
 
             // Occupation
-            _buildLabel('Pekerjaan'),
+            _buildLabel('Pekerjaan', required: true),
             const SizedBox(height: 8),
             TextFormField(
               controller: _occupationController,
               decoration: _inputDecoration('Karyawan Swasta, Wiraswasta, dll'),
+              textCapitalization: TextCapitalization.words,
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return 'Pekerjaan wajib diisi';
+                }
+                return null;
+              },
             ),
             const SizedBox(height: 12),
 
             // Monthly Income
-            _buildLabel('Penghasilan Bulanan'),
+            _buildLabel('Penghasilan Bulanan', required: true),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               value: _incomeOptions.contains(_selectedMonthlyIncome) ? _selectedMonthlyIncome : null,
@@ -936,6 +959,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                 );
               }).toList(),
               onChanged: (value) => setState(() => _selectedMonthlyIncome = value),
+              validator: (value) => value == null ? 'Pilih penghasilan bulanan' : null,
             ),
             const SizedBox(height: 24),
 
@@ -944,16 +968,19 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
             const SizedBox(height: 16),
 
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildLabel('Nama'),
+                      _buildLabel('Nama', required: true),
                       const SizedBox(height: 8),
                       TextFormField(
                         controller: _emergencyNameController,
                         decoration: _inputDecoration('Nama lengkap'),
+                        textCapitalization: TextCapitalization.words,
+                        validator: Validators.validateName,
                       ),
                     ],
                   ),
@@ -963,11 +990,18 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildLabel('Hubungan'),
+                      _buildLabel('Hubungan', required: true),
                       const SizedBox(height: 8),
                       TextFormField(
                         controller: _emergencyRelationController,
                         decoration: _inputDecoration('Suami, Istri, dll'),
+                        textCapitalization: TextCapitalization.words,
+                        validator: (value) {
+                          if (value == null || value.trim().isEmpty) {
+                            return 'Hubungan wajib diisi';
+                          }
+                          return null;
+                        },
                       ),
                     ],
                   ),
@@ -976,12 +1010,18 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
             ),
             const SizedBox(height: 12),
 
-            _buildLabel('No. Telepon'),
+            _buildLabel('No. Telepon', required: true),
             const SizedBox(height: 8),
             TextFormField(
               controller: _emergencyPhoneController,
               decoration: _inputDecoration('08123456789'),
               keyboardType: TextInputType.phone,
+              validator: (value) {
+                final trimmed = value?.trim() ?? '';
+                if (trimmed.isEmpty) return 'No. telepon darurat wajib diisi';
+                if (trimmed.length < 10) return 'No. telepon tidak valid';
+                return null;
+              },
             ),
             const SizedBox(height: 32),
 

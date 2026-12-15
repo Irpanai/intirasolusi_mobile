@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../blocs/auth/auth_bloc.dart';
 import '../../../config/theme/app_colors.dart';
+import '../../../core/utils/validators.dart';
 import '../../../data/models/user_model.dart';
 
 class ProfileBody extends StatefulWidget {
@@ -58,7 +59,7 @@ class _ProfileBodyState extends State<ProfileBody> {
   }
 
   Widget _buildHeader(BuildContext context, UserModel user, CustomerModel? customer) {
-    final String initial = user.name.isNotEmpty ? user.name[0].toUpperCase() : 'N';
+    final String initial = Validators.extractInitial(user.name);
     final bool isProfileComplete = customer?.isProfileComplete ?? false;
     final String customerCode = (customer?.code != null && customer!.code!.isNotEmpty)
         ? customer.code!
@@ -164,12 +165,18 @@ class _ProfileBodyState extends State<ProfileBody> {
               const SizedBox(height: 12),
 
               // User Name
-              Text(
-                user.name,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 19,
-                  fontWeight: FontWeight.bold,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Text(
+                  user.name,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 19,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
               const SizedBox(height: 3),

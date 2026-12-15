@@ -659,25 +659,52 @@ class KtpOcrService {
           !line.contains('KEL') &&
           !line.contains('DESA') &&
           !_matchTtlLabel(line)) {
-        final value = _extractValue(lines[i], 'NAMA');
+        final rawValue = _extractValue(lines[i], 'NAMA');
+        final value = rawValue != null ? _cleanExtractedName(rawValue) : null;
+        int? lastNameLineIdx;
+
         if (value != null && !_isTtlValue(value)) {
           ktpData.nama = value;
           usedLines.add(i);
-        } else if (value != null && _isTtlValue(value)) {
+          lastNameLineIdx = i;
+        } else if (rawValue != null && _isTtlValue(rawValue)) {
           if (ktpData.tempatLahir == null) {
-            _parseTtlValue(value, ktpData);
+            _parseTtlValue(rawValue, ktpData);
           }
           usedLines.add(i);
-        } else if (nextLine.isNotEmpty && !_isLabel(nextLine) &&
+        } else if (nextLine.isNotEmpty &&
+            !_isLabel(nextLine) &&
+            !_matchTtlLabel(nextLine.toUpperCase()) &&
             !usedLines.contains(i + 1)) {
           if (!_isTtlValue(nextLine)) {
-            ktpData.nama = nextLine;
-            usedLines.addAll([i, i + 1]);
+            final cleanedNext = _cleanExtractedName(nextLine);
+            if (cleanedNext.isNotEmpty) {
+              ktpData.nama = cleanedNext;
+              usedLines.addAll([i, i + 1]);
+              lastNameLineIdx = i + 1;
+            }
           } else {
             if (ktpData.tempatLahir == null) {
               _parseTtlValue(nextLine, ktpData);
             }
             usedLines.addAll([i, i + 1]);
+          }
+        }
+
+        // Handle wrapped multi-line KTP names (common for long names with titles/degrees)
+        if (lastNameLineIdx != null && ktpData.nama != null) {
+          for (var j = lastNameLineIdx + 1; j < footerStartIndex; j++) {
+            if (usedLines.contains(j)) break;
+            final cont = _cleanExtractedName(lines[j]);
+            if (cont.isEmpty ||
+                _isLabel(lines[j]) ||
+                _matchTtlLabel(lines[j].toUpperCase()) ||
+                _isTtlValue(lines[j]) ||
+                RegExp(r'^\d+$').hasMatch(cont)) {
+              break;
+            }
+            ktpData.nama = '${ktpData.nama} $cont'.trim();
+            usedLines.add(j);
           }
         }
         continue;
@@ -893,22 +920,25 @@ class KtpOcrService {
         }
       }
       if (nikIdx >= 0 && ttlIdx > nikIdx) {
+        final parts = <String>[];
         for (var i = nikIdx + 1; i < ttlIdx; i++) {
           if (usedLines.contains(i)) continue;
-          final candidate = lines[i].trim();
-          if (candidate.isNotEmpty && !_isLabel(candidate) &&
+          final candidate = _cleanExtractedName(lines[i]);
+          if (candidate.isNotEmpty && !_isLabel(lines[i]) &&
               !RegExp(r'^\d+$').hasMatch(candidate) &&
-              candidate.length >= 3) {
-            ktpData.nama = candidate;
+              candidate.length >= 2) {
+            parts.add(candidate);
             usedLines.add(i);
-            break;
           }
+        }
+        if (parts.isNotEmpty) {
+          ktpData.nama = parts.join(' ').trim();
         }
       }
     }
 
     // Extra fallback: NAMA — scan all unused non-label lines between start and footer
-    // that look like a person name (mostly uppercase alpha, no digits, reasonable length)
+    // that look like a person name (supports titles/degrees with dots, commas, apostrophes, hyphens)
     if (ktpData.nama == null) {
       // Find lines that contain "Nama" label (possibly garbled)
       int namaLabelIdx = -1;
@@ -921,17 +951,24 @@ class KtpOcrService {
           break;
         }
       }
-      // If label found, next unused line is likely the name
+      // If label found, next unused line(s) before TTL are likely the name
       if (namaLabelIdx >= 0 && namaLabelIdx + 1 < footerStartIndex) {
+        final parts = <String>[];
         for (var i = namaLabelIdx + 1; i < footerStartIndex; i++) {
           if (usedLines.contains(i)) continue;
-          final candidate = lines[i].trim();
-          if (candidate.isNotEmpty && !_isLabel(candidate) &&
-              candidate.length >= 3 && !RegExp(r'^\d+$').hasMatch(candidate)) {
-            ktpData.nama = candidate;
-            usedLines.add(i);
-            break;
+          if (_matchTtlLabel(lines[i].toUpperCase()) || _isTtlValue(lines[i]) || _isLabel(lines[i])) {
+            if (parts.isNotEmpty) break;
+            continue;
           }
+          final candidate = _cleanExtractedName(lines[i]);
+          if (candidate.isNotEmpty &&
+              candidate.length >= 2 && !RegExp(r'^\d+$').hasMatch(candidate)) {
+            parts.add(candidate);
+            usedLines.add(i);
+          }
+        }
+        if (parts.isNotEmpty) {
+          ktpData.nama = parts.join(' ').trim();
         }
       }
     }
@@ -1445,6 +1482,14 @@ class KtpOcrService {
     }
   }
 
+  String _cleanExtractedName(String raw) {
+    // Strip accidental OCR label separators at the start while keeping dots/commas/apostrophes/hyphens inside names & degrees
+    var cleaned = raw.replaceAll(RegExp(r'\s+'), ' ').trim();
+    cleaned = cleaned.replaceFirst(RegExp(r'^[:;\-–—=]+\s*'), '');
+    cleaned = cleaned.replaceFirst(RegExp(r'^\.\s+'), '');
+    return cleaned.trim();
+  }
+
   String? _extractValue(String line, String label) {
     if (label.isEmpty) {
       final colonIndex = line.indexOf(':');
@@ -1455,8 +1500,8 @@ class KtpOcrService {
     }
 
     final patterns = [
+      RegExp('$label\\s*[:.;]?\\s+(.+)', caseSensitive: false),
       RegExp('$label\\s*:\\s*(.+)', caseSensitive: false),
-      RegExp('$label\\s+(.+)', caseSensitive: false),
     ];
 
     for (final pattern in patterns) {
@@ -1499,7 +1544,9 @@ class KtpOcrService {
       'SEUMUR', 'GOL', 'DARAH', 'PROVINSI', 'KABUPATEN', 'KOTA', 'TTL', 'TGL'
     ];
     final upper = text.toUpperCase().trim();
-    return labels.any((label) => upper.startsWith(label));
+    return labels.any(
+      (label) => RegExp('^${RegExp.escape(label)}(?:\\b|:|\\s|\\.)').hasMatch(upper),
+    );
   }
 
   void dispose() {
