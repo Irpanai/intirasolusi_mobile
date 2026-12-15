@@ -22,6 +22,8 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _obscurePassword = true;
   bool _biometricAvailable = false;
   bool _biometricEnabled = false;
+  bool _isBiometricDialogVisible = false;
+  bool _hasTriggeredLogin = false;
   String _biometricTypeName = 'Sidik Jari';
 
   @override
@@ -52,7 +54,9 @@ class _LoginScreenState extends State<LoginScreen> {
       // Auto-prompt biometric jika sudah diaktifkan
       if (available && enabled) {
         Future.delayed(const Duration(milliseconds: 400), () {
-          if (mounted) _loginWithBiometric();
+          if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+            _loginWithBiometric();
+          }
         });
       }
     }
@@ -66,6 +70,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (authenticated && mounted) {
       final credentials = await _biometricService.getCredentials();
       if (credentials != null && mounted) {
+        _hasTriggeredLogin = true;
         context.read<AuthBloc>().add(AuthLogin(
               email: credentials.email,
               password: credentials.password,
@@ -74,9 +79,16 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  void _navigateToDashboard() {
+    Navigator.pushNamedAndRemoveUntil(context, '/dashboard', (route) => false);
+  }
+
   void _showBiometricEnableDialog() {
+    if (_isBiometricDialogVisible) return;
+    _isBiometricDialogVisible = true;
     showDialog(
       context: context,
+      barrierDismissible: false,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Row(
@@ -94,14 +106,14 @@ class _LoginScreenState extends State<LoginScreen> {
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
-              Navigator.pushReplacementNamed(context, '/dashboard');
+              _navigateToDashboard();
             },
             child: const Text('Nanti Saja', style: TextStyle(color: Color(0xFF64748B))),
           ),
           ElevatedButton(
             onPressed: () async {
               await _biometricService.saveCredentials(
-                email: _emailController.text,
+                email: _emailController.text.trim(),
                 password: _passwordController.text,
               );
               if (!mounted) return;
@@ -115,7 +127,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   behavior: SnackBarBehavior.floating,
                 ),
               );
-              Navigator.pushReplacementNamed(context, '/dashboard');
+              _navigateToDashboard();
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF15803D),
@@ -126,11 +138,14 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ],
       ),
-    );
+    ).whenComplete(() {
+      _isBiometricDialogVisible = false;
+    });
   }
 
   void _onSubmit() {
     if (_formKey.currentState?.validate() ?? false) {
+      _hasTriggeredLogin = true;
       context.read<AuthBloc>().add(AuthLogin(
             email: _emailController.text.trim(),
             password: _passwordController.text,
@@ -175,13 +190,23 @@ class _LoginScreenState extends State<LoginScreen> {
       backgroundColor: const Color(0xFFF8FAFC),
       body: BlocListener<AuthBloc, AuthState>(
         listener: (context, state) {
+          // Abaikan event AuthBloc jika LoginScreen sedang tertutup oleh halaman lain (mis. RegisterFlowScreen)
+          if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
+
           if (state is AuthAuthenticated) {
-            if (_biometricAvailable && !_biometricEnabled) {
+            if (!_hasTriggeredLogin) return;
+            _hasTriggeredLogin = false;
+
+            if (_biometricAvailable &&
+                !_biometricEnabled &&
+                _emailController.text.trim().isNotEmpty &&
+                _passwordController.text.isNotEmpty) {
               _showBiometricEnableDialog();
             } else {
-              Navigator.pushReplacementNamed(context, '/dashboard');
+              _navigateToDashboard();
             }
           } else if (state is AuthError) {
+            _hasTriggeredLogin = false;
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text(state.message),

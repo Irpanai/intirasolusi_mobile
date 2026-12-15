@@ -409,7 +409,7 @@ class _ProfileCompleteScreenState extends State<ProfileCompleteScreen> {
             child: ElevatedButton(
               onPressed: () {
                 Navigator.pop(context); // Close dialog
-                Navigator.pushReplacementNamed(context, '/dashboard');
+                Navigator.pushNamedAndRemoveUntil(context, '/dashboard', (route) => false);
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
@@ -470,7 +470,7 @@ class _ProfileCompleteScreenState extends State<ProfileCompleteScreen> {
   Widget _buildHeader() {
     return GradientHeader(
       showBackButton: true,
-      onBackPressed: () => Navigator.pushReplacementNamed(context, '/dashboard'),
+      onBackPressed: () => Navigator.pushNamedAndRemoveUntil(context, '/dashboard', (route) => false),
       paddingBottom: 36,
       child: const GradientHeaderTitle(
         title: 'Lengkapi Data Diri',
