@@ -9,6 +9,10 @@ import 'package:intirasolusi_app/presentation/screens/pawn_request/pawn_request_
 import 'package:intirasolusi_app/core/widgets/osm_map_widget.dart';
 
 class _FakePawnRequestRepository extends PawnRequestRepository {
+  final String status;
+
+  _FakePawnRequestRepository({this.status = 'APPROVED'});
+
   @override
   Future<PawnRequestModel> getPawnRequestDetail(String code) async {
     return PawnRequestModel(
@@ -32,10 +36,10 @@ class _FakePawnRequestRepository extends PawnRequestRepository {
       assignedOfficerName: 'Budi Petugas',
       branchLatitude: -3.3250,
       branchLongitude: 114.5900,
-      status: 'APPROVED',
-      statusLabel: 'Disetujui',
+      status: status,
+      statusLabel: status == 'PENDING' ? 'Menunggu Review' : 'Disetujui',
       createdAt: DateTime(2026, 12, 15, 14, 22),
-      approvedAt: DateTime(2026, 12, 15, 14, 25),
+      approvedAt: status == 'APPROVED' ? DateTime(2026, 12, 15, 14, 25) : null,
     );
   }
 
@@ -43,7 +47,7 @@ class _FakePawnRequestRepository extends PawnRequestRepository {
   Future<PawnRequestTrackingModel> getPawnRequestTracking(String code) async {
     return PawnRequestTrackingModel(
       requestCode: code,
-      status: 'APPROVED',
+      status: status,
       serviceMethod: 'HOME_PICKUP',
       serviceMethodLabel: 'Jemput ke Rumah',
       visitStatus: 'ON_THE_WAY',
@@ -73,8 +77,8 @@ void main() {
     await initializeDateFormatting('id_ID', null);
   });
 
-  testWidgets('PawnRequestDetailScreen renders all sections and map for HOME_PICKUP without Duplicate GlobalKey', (tester) async {
-    final repo = _FakePawnRequestRepository();
+  testWidgets('PawnRequestDetailScreen renders officer pin, omits Kantor Induk, and hides cancel when APPROVED', (tester) async {
+    final repo = _FakePawnRequestRepository(status: 'APPROVED');
     final bloc = PawnRequestBloc(repository: repo);
 
     await tester.pumpWidget(
@@ -94,11 +98,49 @@ void main() {
 
     expect(find.text('Status'), findsOneWidget);
     expect(find.text('Di Mana Petugas?'), findsOneWidget);
-    expect(find.text('Informasi Barang'), findsOneWidget);
     expect(find.text('Tracking Petugas & Lokasi'), findsOneWidget);
-    expect(find.text('Informasi Pinjaman'), findsOneWidget);
-    expect(find.text('Riwayat'), findsOneWidget);
+    expect(find.text('Petugas: Budi Petugas'), findsOneWidget);
+    expect(find.text('Kantor Induk'), findsNothing);
+    expect(find.text('Batalkan Pengajuan'), findsNothing);
     expect(find.text('Jarak petugas ke lokasi Anda: 0.4 km'), findsOneWidget);
     expect(find.byType(OsmMapWidget), findsOneWidget);
+  });
+
+  testWidgets('PawnRequestDetailScreen allows cancel on PENDING and hides cancel on REVIEWING', (tester) async {
+    final pendingRepo = _FakePawnRequestRepository(status: 'PENDING');
+    final pendingBloc = PawnRequestBloc(repository: pendingRepo);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BlocProvider<PawnRequestBloc>.value(
+          value: pendingBloc,
+          child: PawnRequestDetailScreen(
+            requestCode: 'REQ-20261215-PEND',
+            trackingRepository: pendingRepo,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Batalkan Pengajuan'), findsOneWidget);
+
+    final reviewRepo = _FakePawnRequestRepository(status: 'REVIEWING');
+    final reviewBloc = PawnRequestBloc(repository: reviewRepo);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BlocProvider<PawnRequestBloc>.value(
+          value: reviewBloc,
+          child: PawnRequestDetailScreen(
+            requestCode: 'REQ-20261215-REV',
+            trackingRepository: reviewRepo,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Batalkan Pengajuan'), findsNothing);
   });
 }

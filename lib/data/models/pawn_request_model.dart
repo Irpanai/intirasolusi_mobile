@@ -25,6 +25,9 @@ class PawnRequestModel {
   final String? visitStatus;
   final String? visitStatusLabel;
   final String? assignedOfficerName;
+  final double? officerLatitude;
+  final double? officerLongitude;
+  final String? officerUpdatedAgo;
   final double? branchLatitude;
   final double? branchLongitude;
   final String? branchParentName;
@@ -66,6 +69,9 @@ class PawnRequestModel {
     this.visitStatus,
     this.visitStatusLabel,
     this.assignedOfficerName,
+    this.officerLatitude,
+    this.officerLongitude,
+    this.officerUpdatedAgo,
     this.branchLatitude,
     this.branchLongitude,
     this.branchParentName,
@@ -153,6 +159,8 @@ class PawnRequestModel {
     }
 
     final officerRaw = json['assigned_officer'];
+    final officerLocRaw = json['officer_location'];
+    final officerLoc = officerLocRaw is Map ? Map<String, dynamic>.from(officerLocRaw) : null;
 
     return PawnRequestModel(
       id: json['id'] as int,
@@ -183,6 +191,9 @@ class PawnRequestModel {
       visitStatus: json['visit_status']?.toString(),
       visitStatusLabel: json['visit_status_label']?.toString(),
       assignedOfficerName: officerRaw is Map ? officerRaw['name']?.toString() : null,
+      officerLatitude: (officerLoc?['latitude'] as num?)?.toDouble(),
+      officerLongitude: (officerLoc?['longitude'] as num?)?.toDouble(),
+      officerUpdatedAgo: officerLoc?['updated_ago']?.toString(),
       branchLatitude: branchLat,
       branchLongitude: branchLng,
       branchParentName: branchParentName,

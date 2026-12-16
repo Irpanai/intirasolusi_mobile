@@ -437,13 +437,13 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
           latitude: tx.branch!.latitude!,
           longitude: tx.branch!.longitude!,
           label: tx.branch?.name ?? 'Cabang',
-          icon: tx.branch?.isHeadOffice == true ? Icons.account_balance : Icons.storefront,
+          icon: Icons.storefront,
           color: const Color(0xFF15803D),
         ),
     ];
 
     return _buildSectionCard(
-      title: 'Lokasi Layanan, Cabang & Induk',
+      title: 'Lokasi Layanan & Cabang',
       icon: Icons.location_on_outlined,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -458,13 +458,11 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
             _buildInfoRow('Lokasi Kunjungan', tx.visitAddress!),
           if (tx.branch?.name != null)
             _buildInfoRow(
-              tx.branch?.isHeadOffice == true ? 'Kantor Induk' : 'Cabang Pelaksana',
+              'Cabang Pelaksana',
               '${tx.branch!.name}${tx.branch?.code != null ? " (${tx.branch!.code})" : ""}',
             ),
           if (tx.branch?.address != null && tx.branch!.address!.isNotEmpty)
             _buildInfoRow('Alamat Cabang', tx.branch!.address!),
-          if (tx.branch?.parentName != null && tx.branch!.parentName!.isNotEmpty)
-            _buildInfoRow('Kantor Induk', tx.branch!.parentName!),
           if (pins.isNotEmpty) ...[
             const SizedBox(height: 8),
             OsmMapWidget(pins: pins, height: 170),

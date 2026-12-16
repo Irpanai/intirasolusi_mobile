@@ -53,14 +53,19 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
   void _ensureTrackingPolling(PawnRequestModel request) {
     if (!request.isHomePickup) return;
     final st = request.status.toUpperCase();
-    final isTrackable = st == 'APPROVED' || st == 'REVIEWING' || st == 'PENDING';
-    if (!isTrackable) {
-      _trackingTimer?.cancel();
-      return;
-    }
+    final isTrackable = st == 'APPROVED' ||
+        st == 'REVIEWING' ||
+        st == 'PENDING' ||
+        st == 'DOCUMENT_REQUIRED';
 
     if (_tracking == null && !_isRefreshingTracking) {
       _fetchTracking(request.code);
+    }
+
+    if (!isTrackable) {
+      _trackingTimer?.cancel();
+      _trackingTimer = null;
+      return;
     }
 
     _trackingTimer ??= Timer.periodic(const Duration(seconds: 8), (_) {
@@ -695,12 +700,7 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
             isBold: true,
           ),
           if (request.branchName != null)
-            _buildInfoRow(
-              'Cabang Layanan',
-              request.branchParentName != null
-                  ? '${request.branchName!}\n(Induk: ${request.branchParentName})'
-                  : request.branchName!,
-            ),
+            _buildInfoRow('Cabang Layanan', request.branchName!),
           if (request.notes != null && request.notes!.isNotEmpty)
             _buildInfoRow('Catatan', request.notes!),
         ],
@@ -717,10 +717,9 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
     final custLng = t?.pickupLongitude ?? request.pickupLongitude;
     final brLat = t?.branchLatitude ?? request.branchLatitude;
     final brLng = t?.branchLongitude ?? request.branchLongitude;
-    final offLat = t?.officerLatitude;
-    final offLng = t?.officerLongitude;
-    final parentLat = t?.parentBranchLatitude;
-    final parentLng = t?.parentBranchLongitude;
+    final offLat = t?.officerLatitude ?? request.officerLatitude;
+    final offLng = t?.officerLongitude ?? request.officerLongitude;
+    final offAgo = t?.officerUpdatedAgo ?? request.officerUpdatedAgo;
 
     final customerPin = (custLat != null && custLng != null)
         ? OsmMapPin(
@@ -735,7 +734,7 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
         ? OsmMapPin(
             latitude: offLat,
             longitude: offLng,
-            label: officerName ?? 'Petugas',
+            label: officerName != null ? 'Petugas: $officerName' : 'Lokasi Petugas',
             icon: Icons.delivery_dining,
             color: const Color(0xFF15803D),
           )
@@ -751,14 +750,6 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
           label: t?.branchName ?? request.branchName ?? 'Cabang',
           icon: Icons.storefront,
           color: const Color(0xFF2563EB),
-        ),
-      if (parentLat != null && parentLng != null)
-        OsmMapPin(
-          latitude: parentLat,
-          longitude: parentLng,
-          label: 'Induk: ${t?.parentBranchName ?? ''}',
-          icon: Icons.account_balance,
-          color: const Color(0xFF7C3AED),
         ),
     ];
 
@@ -850,8 +841,8 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
                 const SizedBox(height: 2),
                 Text(
                   officerName != null
-                      ? 'Petugas: $officerName${t?.officerUpdatedAgo != null ? " • Update ${t!.officerUpdatedAgo}" : ""}'
-                      : 'Menunggu cabang menugaskan petugas lapangan',
+                      ? 'Petugas: $officerName${offAgo != null ? " • Update $offAgo" : ""}'
+                      : 'Menunggu petugas mengambil order jemput',
                   style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                 ),
                 if (offLat != null && offLng != null)
@@ -915,7 +906,6 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
                 _MapLegendChip(color: Color(0xFFDC2626), label: 'Lokasi Anda'),
                 _MapLegendChip(color: Color(0xFF15803D), label: 'Petugas'),
                 _MapLegendChip(color: Color(0xFF2563EB), label: 'Cabang'),
-                _MapLegendChip(color: Color(0xFF7C3AED), label: 'Kantor Induk'),
               ],
             ),
           ] else
@@ -1273,8 +1263,7 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
   }
 
   bool _canCancel(String status) {
-    final statusUpper = status.toUpperCase();
-    return statusUpper == 'PENDING' || statusUpper == 'REVIEWING' || statusUpper == 'UNDER_REVIEW';
+    return status.toUpperCase() == 'PENDING';
   }
 
   List<_TimelineItem> _buildTimelineData(PawnRequestModel request) {
