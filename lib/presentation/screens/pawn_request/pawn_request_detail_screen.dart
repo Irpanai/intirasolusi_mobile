@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:latlong2/latlong.dart';
 import '../../../config/theme/app_colors.dart';
 import '../../../core/widgets/loading_widget.dart';
 import '../../../core/widgets/error_widget.dart';
@@ -311,39 +310,7 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
 
           // Status Card
           _buildStatusCard(request),
-          const SizedBox(height: 12),
-
-          // Tombol Cepat "Di Mana Petugas?" untuk Jemput ke Rumah
-          if (request.isHomePickup &&
-              request.status.toUpperCase() != 'CANCELLED' &&
-              request.status.toUpperCase() != 'REJECTED') ...[
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: _isRefreshingTracking ? null : () => _onWhereIsOfficerTap(request),
-                icon: _isRefreshingTracking
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                      )
-                    : const Icon(Icons.my_location, size: 19),
-                label: Text(
-                  _isRefreshingTracking ? 'Mencari Posisi Petugas...' : 'Di Mana Petugas?',
-                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF15803D),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 13),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  elevation: 0,
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-          ] else
-            const SizedBox(height: 4),
+          const SizedBox(height: 16),
 
           // Admin Notes (if any)
           if (request.adminNotes != null && request.adminNotes!.isNotEmpty) ...[
@@ -365,6 +332,34 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
           // Live Tracking Petugas & Peta Lokasi (TKT-023 / TKT-024)
           if (request.isHomePickup) ...[
             _buildLiveTrackingCard(request),
+            if (request.status.toUpperCase() != 'CANCELLED' &&
+                request.status.toUpperCase() != 'REJECTED') ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: _isRefreshingTracking ? null : () => _onWhereIsOfficerTap(request),
+                  icon: _isRefreshingTracking
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Icon(Icons.my_location, size: 19),
+                  label: Text(
+                    _isRefreshingTracking ? 'Mencari Posisi Petugas...' : 'Di Mana Petugas?',
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF15803D),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    elevation: 0,
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
           ],
 
@@ -758,13 +753,6 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
       if (customerPin != null) customerPin,
       if (officerPin != null) officerPin,
     ];
-    final guideLinePoints = (customerPin != null && officerPin != null)
-        ? [LatLng(offLat!, offLng!), LatLng(custLat!, custLng!)]
-        : const <LatLng>[];
-
-    final trailPoints = (t?.trail ?? [])
-        .map((pt) => LatLng(pt.latitude, pt.longitude))
-        .toList();
 
     final stepIndex = switch (visitStatus) {
       'ASSIGNED' => 1,
@@ -806,96 +794,82 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
                   ),
                 ),
               ),
-              IconButton(
-                onPressed: _isRefreshingTracking ? null : () => _fetchTracking(request.code),
-                icon: _isRefreshingTracking
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.refresh, size: 20, color: Color(0xFF15803D)),
-                tooltip: 'Perbarui Posisi',
+              _LiveStatusPulseBadge(
+                isCompleted: visitStatus == 'COMPLETED',
+                isRefreshing: _isRefreshingTracking,
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
               color: const Color(0xFFF0FDF4),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(12),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
               children: [
-                Text(
-                  visitLabel,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF14532D),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  officerName != null
-                      ? 'Petugas: $officerName${offAgo != null ? " • Update $offAgo" : ""}'
-                      : 'Menunggu petugas mengambil order jemput',
-                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                ),
-                if (offLat != null && offLng != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      'Posisi petugas: ${offLat.toStringAsFixed(5)}, ${offLng.toStringAsFixed(5)}',
-                      style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
-                    ),
-                  )
-                else if (officerName != null)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 2),
-                    child: Text(
-                      'Menunggu petugas mengaktifkan GPS live saat berangkat.',
-                      style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
-                    ),
-                  ),
-                if (t?.distanceToCustomerKm != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      'Jarak petugas ke lokasi Anda: ${t!.distanceToCustomerKm!.toStringAsFixed(1)} km',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF15803D),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        visitLabel,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF14532D),
+                        ),
                       ),
-                    ),
+                      const SizedBox(height: 3),
+                      Text(
+                        officerName != null
+                            ? 'Petugas: $officerName${offAgo != null ? " • Update $offAgo" : ""}'
+                            : 'Menunggu petugas mengambil order jemput',
+                        style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                      ),
+                      if ((offLat == null || offLng == null) && officerName != null)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 2),
+                          child: Text(
+                            'Menunggu petugas mengaktifkan GPS live saat berangkat.',
+                            style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                          ),
+                        ),
+                      if (t?.distanceToCustomerKm != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 3),
+                          child: Text(
+                            'Jarak petugas ke lokasi Anda: ${t!.distanceToCustomerKm!.toStringAsFixed(1)} km',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF15803D),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
+                ),
+                const SizedBox(width: 12),
+                _AnimatedRiderAvatar(visitStatus: visitStatus),
               ],
             ),
           ),
-          const SizedBox(height: 12),
-          // Visit mini progress bar
-          Row(
-            children: [
-              _buildVisitStepDot('Tugas', stepIndex >= 1),
-              Expanded(child: Divider(color: stepIndex >= 2 ? AppColors.primary : Colors.grey.shade300, thickness: 2)),
-              _buildVisitStepDot('Jalan', stepIndex >= 2),
-              Expanded(child: Divider(color: stepIndex >= 3 ? AppColors.primary : Colors.grey.shade300, thickness: 2)),
-              _buildVisitStepDot('Tiba', stepIndex >= 3),
-              Expanded(child: Divider(color: stepIndex >= 4 ? AppColors.primary : Colors.grey.shade300, thickness: 2)),
-              _buildVisitStepDot('Selesai', stepIndex >= 4),
-            ],
+          const SizedBox(height: 14),
+          // ShopeeFood-style animated progress stepper
+          _AnimatedVisitProgressBar(
+            stepIndex: stepIndex,
+            statusCaption: offAgo != null
+                ? '$visitLabel • $offAgo'
+                : visitLabel,
           ),
           if (pins.isNotEmpty) ...[
             const SizedBox(height: 14),
             OsmMapWidget(
               pins: pins,
               focusPins: focusPins.isNotEmpty ? focusPins : null,
-              guideLinePoints: guideLinePoints,
-              trailPoints: trailPoints,
               height: 240,
             ),
             const SizedBox(height: 8),
@@ -918,31 +892,6 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
             ),
         ],
       ),
-    );
-  }
-
-  Widget _buildVisitStepDot(String label, bool active) {
-    return Column(
-      children: [
-        CircleAvatar(
-          radius: 10,
-          backgroundColor: active ? const Color(0xFF15803D) : Colors.grey.shade300,
-          child: Icon(
-            active ? Icons.check : Icons.circle,
-            size: active ? 12 : 6,
-            color: Colors.white,
-          ),
-        ),
-        const SizedBox(height: 3),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 10,
-            fontWeight: active ? FontWeight.w600 : FontWeight.normal,
-            color: active ? const Color(0xFF14532D) : AppColors.textMuted,
-          ),
-        ),
-      ],
     );
   }
 
@@ -1376,6 +1325,418 @@ class _PhotoViewerScreenState extends State<_PhotoViewerScreen> {
           );
         },
       ),
+    );
+  }
+}
+
+class _LiveStatusPulseBadge extends StatefulWidget {
+  final bool isCompleted;
+  final bool isRefreshing;
+
+  const _LiveStatusPulseBadge({
+    required this.isCompleted,
+    required this.isRefreshing,
+  });
+
+  @override
+  State<_LiveStatusPulseBadge> createState() => _LiveStatusPulseBadgeState();
+}
+
+class _LiveStatusPulseBadgeState extends State<_LiveStatusPulseBadge>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1200),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.isCompleted) {
+      _controller.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _LiveStatusPulseBadge oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isCompleted && _controller.isAnimating) {
+      _controller.stop();
+    } else if (!widget.isCompleted && !_controller.isAnimating) {
+      _controller.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: widget.isCompleted
+            ? const Color(0xFFDCFCE7)
+            : const Color(0xFF15803D).withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AnimatedBuilder(
+            animation: _controller,
+            builder: (_, __) {
+              final scale = widget.isCompleted ? 1.0 : (0.75 + 0.45 * _controller.value);
+              final opacity = widget.isCompleted ? 1.0 : (0.45 + 0.55 * _controller.value);
+              return Transform.scale(
+                scale: scale,
+                child: Opacity(
+                  opacity: opacity,
+                  child: Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: widget.isRefreshing
+                          ? const Color(0xFF16A34A)
+                          : const Color(0xFF15803D),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(width: 5),
+          Text(
+            widget.isCompleted ? 'SELESAI' : 'LIVE',
+            style: const TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF14532D),
+              letterSpacing: 0.5,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AnimatedRiderAvatar extends StatefulWidget {
+  final String visitStatus;
+
+  const _AnimatedRiderAvatar({required this.visitStatus});
+
+  @override
+  State<_AnimatedRiderAvatar> createState() => _AnimatedRiderAvatarState();
+}
+
+class _AnimatedRiderAvatarState extends State<_AnimatedRiderAvatar>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _syncAnimation();
+  }
+
+  @override
+  void didUpdateWidget(covariant _AnimatedRiderAvatar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.visitStatus != widget.visitStatus) {
+      _syncAnimation();
+    }
+  }
+
+  void _syncAnimation() {
+    if (widget.visitStatus == 'COMPLETED') {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final iconData = switch (widget.visitStatus) {
+      'ON_THE_WAY' => Icons.directions_bike_rounded,
+      'ARRIVED' => Icons.location_on_rounded,
+      'COMPLETED' => Icons.verified_rounded,
+      'ASSIGNED' => Icons.assignment_ind_rounded,
+      _ => Icons.hourglass_top_rounded,
+    };
+
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (_, child) {
+        final dy = widget.visitStatus == 'ON_THE_WAY'
+            ? (-2.5 + 5.0 * _controller.value)
+            : 0.0;
+        final dx = widget.visitStatus == 'ON_THE_WAY'
+            ? (-2.0 + 4.0 * _controller.value)
+            : 0.0;
+        final scale = widget.visitStatus == 'COMPLETED'
+            ? 1.0
+            : (0.95 + 0.08 * _controller.value);
+
+        return Transform.translate(
+          offset: Offset(dx, dy),
+          child: Transform.scale(scale: scale, child: child),
+        );
+      },
+      child: Container(
+        width: 52,
+        height: 52,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF16A34A), Color(0xFF14532D)],
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF15803D).withValues(alpha: 0.28),
+              blurRadius: 8,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Icon(iconData, color: Colors.white, size: 26),
+      ),
+    );
+  }
+}
+
+class _AnimatedVisitProgressBar extends StatefulWidget {
+  final int stepIndex;
+  final String statusCaption;
+
+  const _AnimatedVisitProgressBar({
+    required this.stepIndex,
+    required this.statusCaption,
+  });
+
+  @override
+  State<_AnimatedVisitProgressBar> createState() =>
+      _AnimatedVisitProgressBarState();
+}
+
+class _AnimatedVisitProgressBarState extends State<_AnimatedVisitProgressBar>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1800),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _syncAnimation();
+  }
+
+  @override
+  void didUpdateWidget(covariant _AnimatedVisitProgressBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.stepIndex != widget.stepIndex) {
+      _syncAnimation();
+    }
+  }
+
+  void _syncAnimation() {
+    if (widget.stepIndex >= 4) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: const Color(0xFF334155),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Text(
+              widget.statusCaption,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            _buildStepNode(
+              label: 'Tugas',
+              icon: Icons.assignment_ind_rounded,
+              reached: widget.stepIndex >= 1,
+              isCurrent: widget.stepIndex <= 1,
+            ),
+            _buildSegment(segmentIndex: 1),
+            _buildStepNode(
+              label: 'Jalan',
+              icon: Icons.directions_bike_rounded,
+              reached: widget.stepIndex >= 2,
+              isCurrent: widget.stepIndex == 2,
+            ),
+            _buildSegment(segmentIndex: 2),
+            _buildStepNode(
+              label: 'Tiba',
+              icon: Icons.location_on_rounded,
+              reached: widget.stepIndex >= 3,
+              isCurrent: widget.stepIndex == 3,
+            ),
+            _buildSegment(segmentIndex: 3),
+            _buildStepNode(
+              label: 'Selesai',
+              icon: Icons.verified_rounded,
+              reached: widget.stepIndex >= 4,
+              isCurrent: widget.stepIndex >= 4,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSegment({required int segmentIndex}) {
+    final isCompleted = widget.stepIndex > segmentIndex;
+    final isInFlight = widget.stepIndex == segmentIndex;
+
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 16, left: 3, right: 3),
+        child: SizedBox(
+          height: 5,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final trackWidth = constraints.maxWidth;
+              return Stack(
+                alignment: Alignment.centerLeft,
+                children: [
+                  Container(
+                    height: 3.5,
+                    decoration: BoxDecoration(
+                      color: isCompleted
+                          ? const Color(0xFF15803D)
+                          : Colors.grey.shade300,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                  if (isInFlight && trackWidth > 0)
+                    AnimatedBuilder(
+                      animation: _controller,
+                      builder: (_, __) {
+                        final progress = _controller.value;
+                        final runnerWidth = (trackWidth * 0.42).clamp(12.0, trackWidth);
+                        final left = (trackWidth - runnerWidth) * progress;
+                        return Stack(
+                          clipBehavior: Clip.none,
+                          alignment: Alignment.centerLeft,
+                          children: [
+                            Container(
+                              width: left + runnerWidth * 0.5,
+                              height: 3.5,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF16A34A).withValues(alpha: 0.45),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
+                            Positioned(
+                              left: left,
+                              child: Container(
+                                width: runnerWidth,
+                                height: 4.5,
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    colors: [
+                                      Color(0xFF4ADE80),
+                                      Color(0xFF15803D),
+                                    ],
+                                  ),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStepNode({
+    required String label,
+    required IconData icon,
+    required bool reached,
+    required bool isCurrent,
+  }) {
+    return Column(
+      children: [
+        AnimatedBuilder(
+          animation: _controller,
+          builder: (_, child) {
+            final scale = (isCurrent && widget.stepIndex < 4)
+                ? (1.0 + 0.12 * (0.5 - (_controller.value - 0.5).abs()) * 2)
+                : 1.0;
+            return Transform.scale(scale: scale, child: child);
+          },
+          child: CircleAvatar(
+            radius: 14,
+            backgroundColor: reached ? const Color(0xFF15803D) : Colors.grey.shade300,
+            child: Icon(
+              icon,
+              size: 15,
+              color: reached ? Colors.white : Colors.grey.shade600,
+            ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: reached ? FontWeight.w700 : FontWeight.normal,
+            color: reached ? const Color(0xFF14532D) : AppColors.textMuted,
+          ),
+        ),
+      ],
     );
   }
 }

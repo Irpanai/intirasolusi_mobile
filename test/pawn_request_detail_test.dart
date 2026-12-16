@@ -99,11 +99,18 @@ void main() {
     expect(find.text('Status'), findsOneWidget);
     expect(find.text('Di Mana Petugas?'), findsOneWidget);
     expect(find.text('Tracking Petugas & Lokasi'), findsOneWidget);
+    expect(find.text('LIVE'), findsOneWidget);
+    expect(find.byIcon(Icons.refresh), findsNothing);
     expect(find.text('Petugas: Budi Petugas'), findsOneWidget);
+    expect(find.textContaining('Posisi petugas:'), findsNothing);
+    expect(find.byIcon(Icons.directions_bike_rounded), findsAtLeastNWidgets(1));
+    expect(find.byIcon(Icons.location_on_rounded), findsOneWidget);
     expect(find.text('Kantor Induk'), findsNothing);
     expect(find.text('Batalkan Pengajuan'), findsNothing);
     expect(find.text('Jarak petugas ke lokasi Anda: 0.4 km'), findsOneWidget);
-    expect(find.byType(OsmMapWidget), findsOneWidget);
+    final mapWidget = tester.widget<OsmMapWidget>(find.byType(OsmMapWidget));
+    expect(mapWidget.guideLinePoints, isEmpty);
+    expect(mapWidget.trailPoints, isEmpty);
   });
 
   testWidgets('PawnRequestDetailScreen allows cancel on PENDING and hides cancel on REVIEWING', (tester) async {

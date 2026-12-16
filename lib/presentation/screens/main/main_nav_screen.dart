@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../config/theme/app_colors.dart';
 import '../../../core/widgets/custom_bottom_nav.dart';
+import '../../blocs/dashboard/dashboard_bloc.dart';
+import '../../blocs/pawn_request/pawn_request_bloc.dart';
+import '../../blocs/transaction/transaction_bloc.dart';
 import '../dashboard/dashboard_body.dart';
 import '../transaction/transaction_body.dart';
 import '../pawn_request/pawn_request_body.dart';
@@ -30,6 +34,20 @@ class _MainNavScreenState extends State<MainNavScreen> {
       setState(() {
         _currentIndex = newIndex;
       });
+    }
+
+    switch (item) {
+      case NavItem.home:
+        context.read<DashboardBloc>().add(DashboardRefresh());
+        break;
+      case NavItem.transactions:
+        context.read<TransactionBloc>().add(TransactionRefresh(silent: true));
+        break;
+      case NavItem.pawnRequest:
+        context.read<PawnRequestBloc>().add(PawnRequestRefresh(silent: true));
+        break;
+      case NavItem.profile:
+        break;
     }
   }
 

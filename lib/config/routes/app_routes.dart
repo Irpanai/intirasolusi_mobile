@@ -29,6 +29,7 @@ import '../../presentation/screens/article/article_detail_screen.dart';
 import '../../presentation/screens/notification/notification_screen.dart';
 import '../../presentation/screens/legal/privacy_policy_screen.dart';
 import '../../presentation/blocs/transaction/transaction_bloc.dart';
+import '../../presentation/blocs/pawn_request/pawn_request_bloc.dart';
 import '../../presentation/blocs/article/article_bloc.dart';
 import '../../data/repositories/dashboard_repository.dart';
 
@@ -105,7 +106,12 @@ class AppRoutes {
         return MaterialPageRoute(builder: (_) => const MainNavScreen(initialIndex: 2));
 
       case pawnRequestCreate:
-        return MaterialPageRoute(builder: (_) => const PawnRequestCreateScreen());
+        return MaterialPageRoute(
+          builder: (_) => BlocProvider(
+            create: (_) => PawnRequestBloc(),
+            child: const PawnRequestCreateScreen(),
+          ),
+        );
 
       case transactions:
         return MaterialPageRoute(builder: (_) => const MainNavScreen(initialIndex: 1));
@@ -194,9 +200,12 @@ class AppRoutes {
             final args = settings.arguments as Map<String, dynamic>?;
             final focusTracking = args?['focusTracking'] == true;
             return MaterialPageRoute(
-              builder: (_) => PawnRequestDetailScreen(
-                requestCode: code,
-                focusTracking: focusTracking,
+              builder: (_) => BlocProvider(
+                create: (_) => PawnRequestBloc(),
+                child: PawnRequestDetailScreen(
+                  requestCode: code,
+                  focusTracking: focusTracking,
+                ),
               ),
             );
           }

@@ -15,14 +15,26 @@ abstract class PawnRequestEvent extends Equatable {
 
 class LoadFormData extends PawnRequestEvent {}
 
+class PawnRequestRefresh extends PawnRequestEvent {
+  final bool silent;
+
+  PawnRequestRefresh({this.silent = false});
+
+  @override
+  List<Object?> get props => [silent];
+}
+
+class PawnRequestReset extends PawnRequestEvent {}
+
 class PawnRequestLoadList extends PawnRequestEvent {
   final String? status;
   final int page;
+  final bool silent;
 
-  PawnRequestLoadList({this.status, this.page = 1});
+  PawnRequestLoadList({this.status, this.page = 1, this.silent = false});
 
   @override
-  List<Object?> get props => [status, page];
+  List<Object?> get props => [status, page, silent];
 }
 
 class PawnRequestLoadDetail extends PawnRequestEvent {
@@ -176,10 +188,14 @@ class PawnRequestBloc extends Bloc<PawnRequestEvent, PawnRequestState> {
         super(PawnRequestInitial()) {
     on<LoadFormData>(_onLoadFormData);
     on<PawnRequestLoadList>(_onLoadList);
+    on<PawnRequestRefresh>(_onRefresh);
+    on<PawnRequestReset>(_onReset);
     on<PawnRequestLoadDetail>(_onLoadDetail);
     on<SubmitPawnRequest>(_onSubmit);
     on<CancelPawnRequest>(_onCancel);
   }
+
+  String? _currentStatus;
 
   Future<void> _onLoadFormData(
     LoadFormData event,
@@ -206,7 +222,10 @@ class PawnRequestBloc extends Bloc<PawnRequestEvent, PawnRequestState> {
     PawnRequestLoadList event,
     Emitter<PawnRequestState> emit,
   ) async {
-    emit(PawnRequestLoading());
+    _currentStatus = event.status;
+    if (!event.silent || state is! PawnRequestListLoaded) {
+      emit(PawnRequestLoading());
+    }
 
     try {
       final requests = await _repository.getPawnRequests(
@@ -218,8 +237,25 @@ class PawnRequestBloc extends Bloc<PawnRequestEvent, PawnRequestState> {
         hasMore: requests.length >= 10,
       ));
     } catch (e) {
-      emit(PawnRequestError(message: 'Gagal memuat pengajuan'));
+      if (state is! PawnRequestListLoaded) {
+        emit(PawnRequestError(message: 'Gagal memuat pengajuan'));
+      }
     }
+  }
+
+  Future<void> _onRefresh(
+    PawnRequestRefresh event,
+    Emitter<PawnRequestState> emit,
+  ) async {
+    add(PawnRequestLoadList(status: _currentStatus, silent: event.silent));
+  }
+
+  void _onReset(
+    PawnRequestReset event,
+    Emitter<PawnRequestState> emit,
+  ) {
+    _currentStatus = null;
+    emit(PawnRequestInitial());
   }
 
   Future<void> _onLoadDetail(

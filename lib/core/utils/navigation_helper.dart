@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../config/theme/app_colors.dart';
 import '../../presentation/blocs/auth/auth_bloc.dart';
+import '../../presentation/blocs/dashboard/dashboard_bloc.dart';
+import '../../presentation/blocs/pawn_request/pawn_request_bloc.dart';
 
 class NavigationHelper {
   /// Navigate to pawn request create screen only if profile is complete.
@@ -17,7 +19,15 @@ class NavigationHelper {
       }
     }
 
-    Navigator.pushNamed(context, '/pawn-requests/create');
+    Navigator.pushNamed(context, '/pawn-requests/create').then((_) {
+      if (!context.mounted) return;
+      try {
+        context.read<DashboardBloc>().add(DashboardRefresh());
+      } catch (_) {}
+      try {
+        context.read<PawnRequestBloc>().add(PawnRequestRefresh(silent: true));
+      } catch (_) {}
+    });
   }
 
   static void _showIncompleteProfileDialog(BuildContext context) {

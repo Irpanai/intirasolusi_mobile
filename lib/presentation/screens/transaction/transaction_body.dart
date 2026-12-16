@@ -31,9 +31,11 @@ class _TransactionBodyState extends State<TransactionBody> {
     _loadTransactions();
   }
 
-  void _loadTransactions() {
+  void _loadTransactions({bool silent = false}) {
     final status = _selectedFilter == 'all' ? null : _selectedFilter;
-    context.read<TransactionBloc>().add(TransactionLoadList(status: status));
+    context.read<TransactionBloc>().add(
+          TransactionLoadList(status: status, silent: silent),
+        );
   }
 
   void _onFilterChanged(String filterId) {
@@ -78,15 +80,30 @@ class _TransactionBodyState extends State<TransactionBody> {
 
               if (state is TransactionListLoaded) {
                 if (state.transactions.isEmpty) {
-                  return _buildEmptyState();
+                  return RefreshIndicator(
+                    onRefresh: () async {
+                      _loadTransactions();
+                    },
+                    color: AppColors.primary,
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                          child: _buildEmptyState(),
+                        ),
+                      ),
+                    ),
+                  );
                 }
 
                 return RefreshIndicator(
                   onRefresh: () async {
-                    context.read<TransactionBloc>().add(TransactionRefresh());
+                    _loadTransactions();
                   },
                   color: AppColors.primary,
                   child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
                     children: [
                       // Summary Card (Screen 3 Reference Style)
@@ -124,7 +141,11 @@ class _TransactionBodyState extends State<TransactionBody> {
                 );
               }
 
-              return const SizedBox.shrink();
+              // Any initial / unexpected state triggers load instead of showing blank
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) _loadTransactions();
+              });
+              return const LoadingWidget(message: 'Memuat transaksi...');
             },
           ),
         ),
@@ -351,7 +372,9 @@ class _TransactionBodyState extends State<TransactionBody> {
     final iconData = _getCategoryIcon(transaction.collateralName);
 
     return GestureDetector(
-      onTap: () => Navigator.pushNamed(context, '/transactions/${transaction.transactionCode}'),
+      onTap: () => Navigator.pushNamed(context, '/transactions/${transaction.transactionCode}').then((_) {
+        if (mounted) _loadTransactions(silent: true);
+      }),
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(14),
@@ -539,6 +562,19 @@ class _TransactionBodyState extends State<TransactionBody> {
               style: TextStyle(
                 fontSize: 12.5,
                 color: AppColors.textMuted,
+              ),
+            ),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: () => _loadTransactions(),
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('Muat Ulang'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.primary,
+                side: const BorderSide(color: AppColors.primary),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
             ),
           ],

@@ -22,7 +22,7 @@ class _PawnRequestBodyState extends State<PawnRequestBody> {
   final List<FilterTab> _filters = [
     const FilterTab(id: 'all', label: 'Semua'),
     const FilterTab(id: 'pending', label: 'Menunggu'),
-    const FilterTab(id: 'under_review', label: 'Direview'),
+    const FilterTab(id: 'reviewing', label: 'Direview'),
     const FilterTab(id: 'approved', label: 'Disetujui'),
     const FilterTab(id: 'converted', label: 'Dikonversi'),
     const FilterTab(id: 'rejected', label: 'Ditolak'),
@@ -34,9 +34,11 @@ class _PawnRequestBodyState extends State<PawnRequestBody> {
     _loadRequests();
   }
 
-  void _loadRequests() {
+  void _loadRequests({bool silent = false}) {
     final status = _selectedFilter == 'all' ? null : _selectedFilter;
-    context.read<PawnRequestBloc>().add(PawnRequestLoadList(status: status));
+    context.read<PawnRequestBloc>().add(
+          PawnRequestLoadList(status: status, silent: silent),
+        );
   }
 
   void _onFilterChanged(String filterId) {
@@ -81,7 +83,21 @@ class _PawnRequestBodyState extends State<PawnRequestBody> {
 
               if (state is PawnRequestListLoaded) {
                 if (state.requests.isEmpty) {
-                  return _buildEmptyState();
+                  return RefreshIndicator(
+                    onRefresh: () async {
+                      _loadRequests();
+                    },
+                    color: AppColors.primary,
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                          child: _buildEmptyState(),
+                        ),
+                      ),
+                    ),
+                  );
                 }
 
                 return RefreshIndicator(
@@ -90,6 +106,7 @@ class _PawnRequestBodyState extends State<PawnRequestBody> {
                   },
                   color: AppColors.primary,
                   child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
                     children: [
                       // Summary Card
@@ -127,7 +144,11 @@ class _PawnRequestBodyState extends State<PawnRequestBody> {
                 );
               }
 
-              return const SizedBox.shrink();
+              // Any initial / unexpected state triggers load instead of showing blank
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) _loadRequests();
+              });
+              return const LoadingWidget(message: 'Memuat pengajuan...');
             },
           ),
         ),
@@ -337,7 +358,7 @@ class _PawnRequestBodyState extends State<PawnRequestBody> {
     return GestureDetector(
       onTap: () {
         Navigator.pushNamed(context, '/pawn-requests/${request.code}').then((_) {
-          _loadRequests();
+          if (mounted) _loadRequests(silent: true);
         });
       },
       child: Container(
@@ -534,18 +555,38 @@ class _PawnRequestBodyState extends State<PawnRequestBody> {
               ),
             ),
             const SizedBox(height: 20),
-            ElevatedButton.icon(
-              onPressed: () => NavigationHelper.goToPawnRequestCreate(context),
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Ajukan Gadai Sekarang'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              alignment: WrapAlignment.center,
+              children: [
+                ElevatedButton.icon(
+                  onPressed: () => NavigationHelper.goToPawnRequestCreate(context),
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: const Text('Ajukan Gadai Sekarang'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
                 ),
-              ),
+                OutlinedButton.icon(
+                  onPressed: () => _loadRequests(),
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: const Text('Muat Ulang'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.primary,
+                    side: const BorderSide(color: AppColors.primary),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),

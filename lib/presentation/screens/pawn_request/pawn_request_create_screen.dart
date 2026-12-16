@@ -11,6 +11,7 @@ import '../../../core/widgets/app_input_styles.dart';
 import '../../../data/models/product_model.dart';
 import '../../../data/models/branch_model.dart';
 import '../../../data/repositories/pawn_request_repository.dart';
+import '../../blocs/dashboard/dashboard_bloc.dart';
 import '../../blocs/pawn_request/pawn_request_bloc.dart';
 import '../../../core/widgets/loading_widget.dart';
 import '../../../core/widgets/osm_map_widget.dart';
@@ -508,119 +509,6 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
     ));
   }
 
-  void _showSuccessDialog(String requestCode) {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.success.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.check_circle,
-                color: AppColors.success,
-                size: 48,
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Pengajuan Berhasil!',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 12),
-            GestureDetector(
-              onTap: () {
-                Clipboard.setData(ClipboardData(text: requestCode));
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Kode berhasil disalin'),
-                    duration: Duration(seconds: 2),
-                  ),
-                );
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: AppColors.primary.withValues(alpha: 0.3),
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      requestCode,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.primary,
-                        fontSize: 16,
-                        letterSpacing: 1,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Icon(
-                      Icons.copy,
-                      size: 18,
-                      color: AppColors.primary.withValues(alpha: 0.7),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Tap untuk menyalin kode',
-              style: TextStyle(
-                fontSize: 11,
-                color: AppColors.textMuted,
-              ),
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'Pengajuan gadai Anda sedang diproses. Kami akan menghubungi Anda segera.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 14,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: () {
-                Navigator.pop(context); // Close dialog
-                Navigator.pop(context); // Go back to list
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-              child: const Text('Kembali ke Daftar'),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   void _showValueLimitAlert(String title, String message) {
     showDialog(
       context: context,
@@ -897,7 +785,21 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
           });
         } else if (state is PawnRequestSubmitSuccess) {
           setState(() => _isSubmitting = false);
-          _showSuccessDialog(state.requestCode);
+          try {
+            context.read<DashboardBloc>().add(DashboardRefresh());
+          } catch (_) {}
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text('Pengajuan ${state.requestCode} berhasil dibuat!'),
+                backgroundColor: AppColors.success,
+              ),
+            );
+          Navigator.pushReplacementNamed(
+            context,
+            '/pawn-requests/${state.requestCode}',
+          );
         } else if (state is PawnRequestError) {
           setState(() => _isSubmitting = false);
           _showErrorDialog(state.message);

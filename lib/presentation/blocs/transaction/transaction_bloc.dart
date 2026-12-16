@@ -12,11 +12,12 @@ abstract class TransactionEvent extends Equatable {
 class TransactionLoadList extends TransactionEvent {
   final String? status;
   final int page;
+  final bool silent;
 
-  TransactionLoadList({this.status, this.page = 1});
+  TransactionLoadList({this.status, this.page = 1, this.silent = false});
 
   @override
-  List<Object?> get props => [status, page];
+  List<Object?> get props => [status, page, silent];
 }
 
 class TransactionLoadDetail extends TransactionEvent {
@@ -28,7 +29,16 @@ class TransactionLoadDetail extends TransactionEvent {
   List<Object?> get props => [code];
 }
 
-class TransactionRefresh extends TransactionEvent {}
+class TransactionRefresh extends TransactionEvent {
+  final bool silent;
+
+  TransactionRefresh({this.silent = false});
+
+  @override
+  List<Object?> get props => [silent];
+}
+
+class TransactionReset extends TransactionEvent {}
 
 // States
 abstract class TransactionState extends Equatable {
@@ -81,6 +91,7 @@ class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
     on<TransactionLoadList>(_onLoadList);
     on<TransactionLoadDetail>(_onLoadDetail);
     on<TransactionRefresh>(_onRefresh);
+    on<TransactionReset>(_onReset);
   }
 
   String? _currentStatus;
@@ -89,8 +100,10 @@ class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
     TransactionLoadList event,
     Emitter<TransactionState> emit,
   ) async {
-    emit(TransactionLoading());
     _currentStatus = event.status;
+    if (!event.silent || state is! TransactionListLoaded) {
+      emit(TransactionLoading());
+    }
 
     try {
       final transactions = await _repository.getTransactions(
@@ -101,10 +114,10 @@ class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
         transactions: transactions,
         hasMore: transactions.length >= 10,
       ));
-    } catch (e, stackTrace) {
-      print('TransactionBloc Error: $e');
-      print('StackTrace: $stackTrace');
-      emit(TransactionError(message: 'Gagal memuat transaksi: ${e.toString()}'));
+    } catch (e) {
+      if (state is! TransactionListLoaded) {
+        emit(TransactionError(message: 'Gagal memuat transaksi: ${e.toString()}'));
+      }
     }
   }
 
@@ -130,6 +143,14 @@ class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
     TransactionRefresh event,
     Emitter<TransactionState> emit,
   ) async {
-    add(TransactionLoadList(status: _currentStatus));
+    add(TransactionLoadList(status: _currentStatus, silent: event.silent));
+  }
+
+  void _onReset(
+    TransactionReset event,
+    Emitter<TransactionState> emit,
+  ) {
+    _currentStatus = null;
+    emit(TransactionInitial());
   }
 }
