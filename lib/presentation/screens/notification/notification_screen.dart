@@ -487,32 +487,21 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 children: [
                   GestureDetector(
                     onTap: () => Navigator.pop(context),
+                    behavior: HitTestBehavior.opaque,
                     child: Container(
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(20),
+                        shape: BoxShape.circle,
                         border: Border.all(
                           color: Colors.white.withValues(alpha: 0.25),
                           width: 1,
                         ),
                       ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.arrow_back_ios_new,
-                              size: 13, color: Colors.white),
-                          SizedBox(width: 6),
-                          Text(
-                            'Kembali',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
+                      child: const Icon(
+                        Icons.arrow_back_ios_new_rounded,
+                        size: 16,
+                        color: Colors.white,
                       ),
                     ),
                   ),

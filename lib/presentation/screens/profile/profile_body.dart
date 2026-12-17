@@ -390,52 +390,58 @@ class _ProfileBodyState extends State<ProfileBody> {
   Widget _buildQuickActionGrid(BuildContext context) {
     return Column(
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: _buildGridItem(
-                context,
-                icon: Icons.person_outline_rounded,
-                title: 'Edit Profil',
-                subtitle: 'Kelola data diri & KYC',
-                onTap: () => Navigator.pushNamed(context, '/profile/edit'),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _buildGridItem(
+                  context,
+                  icon: Icons.person_outline_rounded,
+                  title: 'Edit Profil',
+                  subtitle: 'Kelola data diri & KYC',
+                  onTap: () => Navigator.pushNamed(context, '/profile/edit'),
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildGridItem(
-                context,
-                icon: Icons.post_add_rounded,
-                title: 'Pengajuan Gadai',
-                subtitle: 'Status proses & riwayat',
-                onTap: () => Navigator.pushNamed(context, '/pawn-requests'),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _buildGridItem(
+                  context,
+                  icon: Icons.post_add_rounded,
+                  title: 'Pengajuan Gadai',
+                  subtitle: 'Status proses & riwayat',
+                  onTap: () => Navigator.pushNamed(context, '/pawn-requests'),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _buildGridItem(
-                context,
-                icon: Icons.account_balance_wallet_outlined,
-                title: 'Portofolio Gadai',
-                subtitle: 'Pinjaman & status agunan',
-                onTap: () => Navigator.pushNamed(context, '/transactions'),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _buildGridItem(
+                  context,
+                  icon: Icons.account_balance_wallet_outlined,
+                  title: 'Portofolio Gadai',
+                  subtitle: 'Pinjaman & status agunan',
+                  onTap: () => Navigator.pushNamed(context, '/transactions'),
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildGridItem(
-                context,
-                icon: Icons.lock_outline_rounded,
-                title: 'Keamanan Akun',
-                subtitle: 'Ubah password & PIN',
-                onTap: () => Navigator.pushNamed(context, '/profile/change-password'),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _buildGridItem(
+                  context,
+                  icon: Icons.lock_outline_rounded,
+                  title: 'Keamanan Akun',
+                  subtitle: 'Ubah password & PIN',
+                  onTap: () => Navigator.pushNamed(context, '/profile/change-password'),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
     );
@@ -452,6 +458,7 @@ class _ProfileBodyState extends State<ProfileBody> {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
+        constraints: const BoxConstraints(minHeight: 132),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: Colors.white,
@@ -481,17 +488,22 @@ class _ProfileBodyState extends State<ProfileBody> {
             const SizedBox(height: 10),
             Text(
               title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 13.5,
                 color: AppColors.textPrimary,
               ),
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 3),
             Text(
               subtitle,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontSize: 11,
+                height: 1.3,
                 color: AppColors.textMuted,
               ),
             ),

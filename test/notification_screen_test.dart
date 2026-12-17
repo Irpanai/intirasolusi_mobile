@@ -15,7 +15,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(find.text('Notifikasi'), findsOneWidget);
-      expect(find.text('Kembali'), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_back_ios_new_rounded), findsOneWidget);
       expect(find.text('Semua'), findsOneWidget);
       expect(find.text('Transaksi'), findsOneWidget);
       expect(find.text('Pengajuan'), findsOneWidget);

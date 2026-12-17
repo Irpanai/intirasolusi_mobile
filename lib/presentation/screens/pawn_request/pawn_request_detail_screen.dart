@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -188,23 +189,19 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
   Widget _buildContent(BuildContext context, PawnRequestModel request) {
     return Column(
       children: [
-        _buildHeader(context, request),
+        _buildHeader(context),
         Expanded(
           child: SingleChildScrollView(
-            child: Transform.translate(
-              offset: const Offset(0, -24),
-              child: _buildBody(context, request),
-            ),
+            child: _buildBody(context, request),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildHeader(BuildContext context, PawnRequestModel request) {
+  Widget _buildHeader(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.only(top: 14, bottom: 44, left: 20, right: 20),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
@@ -221,92 +218,235 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
       ),
       child: SafeArea(
         bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            GestureDetector(
-              onTap: () => Navigator.pop(context),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.25),
-                    width: 1,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
+          child: Row(
+            children: [
+              GestureDetector(
+                onTap: () => Navigator.pop(context),
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.18),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.25),
+                      width: 1,
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.arrow_back_ios_new_rounded,
+                    color: Colors.white,
+                    size: 16,
                   ),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      color: Colors.white,
-                      size: 14,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Kembali',
+                    const Text(
+                      'Detail Pengajuan',
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.95),
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w500,
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Informasi pengajuan & status verifikasi',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.85),
+                        fontSize: 11.5,
                       ),
                     ),
                   ],
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
-            GestureDetector(
-              onTap: () {
-                Clipboard.setData(ClipboardData(text: request.code));
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Kode disalin'),
-                    duration: Duration(seconds: 1),
-                  ),
-                );
-              },
-              child: Row(
-                children: [
-                  Text(
-                    request.code,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.8),
-                      fontSize: 13,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Icon(
-                    Icons.copy,
-                    color: Colors.white.withValues(alpha: 0.6),
-                    size: 14,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              request.collateralName,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildTicketSummaryCard(BuildContext context, PawnRequestModel request) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF0FDF4),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.confirmation_number_outlined,
+                  color: Color(0xFF15803D),
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'NO. TIKET PENGAJUAN',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textMuted,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      request.code,
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              GestureDetector(
+                onTap: () {
+                  Clipboard.setData(ClipboardData(text: request.code));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Kode tiket disalin'),
+                      duration: Duration(seconds: 1),
+                    ),
+                  );
+                },
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.copy_rounded, size: 13, color: AppColors.textSecondary),
+                      SizedBox(width: 4),
+                      Text(
+                        'Salin',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Divider(height: 1, color: Colors.grey.shade200),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Nama Barang Jaminan',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      request.collateralName,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: request.isHomePickup
+                      ? const Color(0xFFDCFCE7)
+                      : const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      request.isHomePickup
+                          ? Icons.two_wheeler_rounded
+                          : Icons.storefront_outlined,
+                      size: 13,
+                      color: request.isHomePickup
+                          ? const Color(0xFF15803D)
+                          : AppColors.textSecondary,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      request.isHomePickup ? 'Jemput' : 'Datang Cabang',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: request.isHomePickup
+                            ? const Color(0xFF15803D)
+                            : AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildBody(BuildContext context, PawnRequestModel request) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
       child: Column(
         children: [
-          const SizedBox(height: 40),
+          // Ticket & Collateral Header Card
+          _buildTicketSummaryCard(context, request),
+          const SizedBox(height: 14),
 
           // Status Card
           _buildStatusCard(request),
@@ -1389,21 +1529,17 @@ class _LiveStatusPulseBadgeState extends State<_LiveStatusPulseBadge>
           AnimatedBuilder(
             animation: _controller,
             builder: (_, __) {
-              final scale = widget.isCompleted ? 1.0 : (0.75 + 0.45 * _controller.value);
-              final opacity = widget.isCompleted ? 1.0 : (0.45 + 0.55 * _controller.value);
-              return Transform.scale(
-                scale: scale,
-                child: Opacity(
-                  opacity: opacity,
-                  child: Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: widget.isRefreshing
-                          ? const Color(0xFF16A34A)
-                          : const Color(0xFF15803D),
-                    ),
+              final opacity = widget.isCompleted ? 1.0 : (0.35 + 0.65 * _controller.value);
+              return Opacity(
+                opacity: opacity,
+                child: Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: widget.isRefreshing
+                        ? const Color(0xFF16A34A)
+                        : const Color(0xFF15803D),
                   ),
                 ),
               );
@@ -1438,7 +1574,7 @@ class _AnimatedRiderAvatarState extends State<_AnimatedRiderAvatar>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1400),
+    duration: const Duration(milliseconds: 2200),
   );
 
   @override
@@ -1459,7 +1595,7 @@ class _AnimatedRiderAvatarState extends State<_AnimatedRiderAvatar>
     if (widget.visitStatus == 'COMPLETED') {
       _controller.stop();
     } else if (!_controller.isAnimating) {
-      _controller.repeat(reverse: true);
+      _controller.repeat();
     }
   }
 
@@ -1472,50 +1608,61 @@ class _AnimatedRiderAvatarState extends State<_AnimatedRiderAvatar>
   @override
   Widget build(BuildContext context) {
     final iconData = switch (widget.visitStatus) {
-      'ON_THE_WAY' => Icons.directions_bike_rounded,
+      'ON_THE_WAY' => Icons.two_wheeler_rounded,
       'ARRIVED' => Icons.location_on_rounded,
       'COMPLETED' => Icons.verified_rounded,
       'ASSIGNED' => Icons.assignment_ind_rounded,
-      _ => Icons.hourglass_top_rounded,
+      _ => Icons.schedule_rounded,
     };
 
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (_, child) {
-        final dy = widget.visitStatus == 'ON_THE_WAY'
-            ? (-2.5 + 5.0 * _controller.value)
-            : 0.0;
-        final dx = widget.visitStatus == 'ON_THE_WAY'
-            ? (-2.0 + 4.0 * _controller.value)
-            : 0.0;
-        final scale = widget.visitStatus == 'COMPLETED'
-            ? 1.0
-            : (0.95 + 0.08 * _controller.value);
-
-        return Transform.translate(
-          offset: Offset(dx, dy),
-          child: Transform.scale(scale: scale, child: child),
-        );
-      },
-      child: Container(
-        width: 52,
-        height: 52,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF16A34A), Color(0xFF14532D)],
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF15803D).withValues(alpha: 0.28),
-              blurRadius: 8,
-              offset: const Offset(0, 3),
-            ),
-          ],
+    return Container(
+      width: 52,
+      height: 52,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF16A34A), Color(0xFF14532D)],
         ),
-        child: Icon(iconData, color: Colors.white, size: 26),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF15803D).withValues(alpha: 0.25),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: ClipOval(
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (_, child) {
+            final t = _controller.value;
+            switch (widget.visitStatus) {
+              case 'ON_THE_WAY':
+                // Motor melaju mulus dari kiri ke kanan dengan sedikit getaran jalan
+                final dx = -7.0 + 14.0 * t;
+                final dy = math.sin(t * 6 * math.pi) * 0.9;
+                return Transform.translate(offset: Offset(dx, dy), child: child);
+              case 'ARRIVED':
+                // Pin lokasi memantul lembut ke bawah menandai titik tiba
+                final dy = -3.5 * math.sin(t * math.pi);
+                return Transform.translate(offset: Offset(0, dy), child: child);
+              case 'ASSIGNED':
+                // Ikon tugas berayun halus menandakan petugas siap bersiap
+                final tilt = math.sin(t * 2 * math.pi) * 0.09;
+                return Transform.rotate(angle: tilt, child: child);
+              case 'COMPLETED':
+                return child!;
+              default:
+                // Ikon jam berputar halus searah jarum jam saat menunggu
+                return Transform.rotate(angle: t * 2 * math.pi, child: child);
+            }
+          },
+          child: Center(
+            child: Icon(iconData, color: Colors.white, size: 25),
+          ),
+        ),
       ),
     );
   }
@@ -1709,22 +1856,13 @@ class _AnimatedVisitProgressBarState extends State<_AnimatedVisitProgressBar>
   }) {
     return Column(
       children: [
-        AnimatedBuilder(
-          animation: _controller,
-          builder: (_, child) {
-            final scale = (isCurrent && widget.stepIndex < 4)
-                ? (1.0 + 0.12 * (0.5 - (_controller.value - 0.5).abs()) * 2)
-                : 1.0;
-            return Transform.scale(scale: scale, child: child);
-          },
-          child: CircleAvatar(
-            radius: 14,
-            backgroundColor: reached ? const Color(0xFF15803D) : Colors.grey.shade300,
-            child: Icon(
-              icon,
-              size: 15,
-              color: reached ? Colors.white : Colors.grey.shade600,
-            ),
+        CircleAvatar(
+          radius: 14,
+          backgroundColor: reached ? const Color(0xFF15803D) : Colors.grey.shade300,
+          child: Icon(
+            icon,
+            size: 15,
+            color: reached ? Colors.white : Colors.grey.shade600,
           ),
         ),
         const SizedBox(height: 4),

@@ -94,10 +94,12 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
                 onTap: () => Navigator.pop(context),
                 behavior: HitTestBehavior.opaque,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  width: 38,
+                  height: 38,
+                  alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.92),
-                    borderRadius: BorderRadius.circular(20),
+                    shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withValues(alpha: 0.15),
@@ -106,24 +108,10 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
                       ),
                     ],
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: const [
-                      Icon(
-                        Icons.arrow_back_ios_new_rounded,
-                        size: 13,
-                        color: Color(0xFF14532D),
-                      ),
-                      SizedBox(width: 4),
-                      Text(
-                        'Kembali',
-                        style: TextStyle(
-                          color: Color(0xFF14532D),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
+                  child: const Icon(
+                    Icons.arrow_back_ios_new_rounded,
+                    size: 16,
+                    color: Color(0xFF14532D),
                   ),
                 ),
               ),
