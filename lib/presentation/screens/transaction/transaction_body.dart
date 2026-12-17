@@ -154,6 +154,7 @@ class _TransactionBodyState extends State<TransactionBody> {
   }
 
   Widget _buildHeader() {
+    final canPop = Navigator.canPop(context);
     return Container(
       width: double.infinity,
       decoration: const BoxDecoration(
@@ -173,45 +174,52 @@ class _TransactionBodyState extends State<TransactionBody> {
       child: SafeArea(
         bottom: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+          child: Row(
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Portofolio Gadai',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 19,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Container(
+              if (canPop) ...[
+                GestureDetector(
+                  onTap: () => Navigator.pop(context),
+                  child: Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(12),
+                      shape: BoxShape.circle,
                       border: Border.all(
                         color: Colors.white.withValues(alpha: 0.25),
                         width: 1,
                       ),
                     ),
                     child: const Icon(
-                      Icons.tune_rounded,
+                      Icons.arrow_back_ios_new_rounded,
                       color: Colors.white,
-                      size: 18,
+                      size: 16,
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Monitoring status dan rincian transaksi gadai Anda.',
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.85),
-                  fontSize: 12,
+                ),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Portofolio Gadai',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 19,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'Monitoring status dan rincian transaksi gadai Anda.',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.85),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -309,8 +317,11 @@ class _TransactionBodyState extends State<TransactionBody> {
           const SizedBox(height: 14),
 
           // Bottom Info Pill
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -343,11 +354,12 @@ class _TransactionBodyState extends State<TransactionBody> {
                 ),
               ),
               Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
                     Icons.security_rounded,
                     color: Colors.white.withValues(alpha: 0.75),
-                    size: 16,
+                    size: 15,
                   ),
                   const SizedBox(width: 4),
                   Text(
@@ -426,40 +438,95 @@ class _TransactionBodyState extends State<TransactionBody> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    transaction.collateralName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
-                      color: AppColors.textPrimary,
-                    ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          transaction.collateralName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 14,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Builder(
+                        builder: (context) {
+                          Color badgeBg;
+                          Color badgeText;
+                          String label;
+
+                          if (transaction.isAuctioned) {
+                            badgeBg = const Color(0xFFF1F5F9);
+                            badgeText = const Color(0xFF475569);
+                            label = 'Dilelang';
+                          } else if (transaction.isAuctionReady) {
+                            badgeBg = const Color(0xFFFEF2F2);
+                            badgeText = const Color(0xFFDC2626);
+                            label = 'Siap Lelang';
+                          } else if (isOverdue) {
+                            badgeBg = const Color(0xFFFEE2E2);
+                            badgeText = const Color(0xFFDC2626);
+                            final days = transaction.daysOverdue ?? 1;
+                            label = '$days hr lewat';
+                          } else if (transaction.isDueSoonH3) {
+                            badgeBg = const Color(0xFFFEF3C7);
+                            badgeText = const Color(0xFFD97706);
+                            label = 'H-${transaction.daysUntilDue ?? 3}';
+                          } else if (transaction.status.toLowerCase() == 'completed') {
+                            badgeBg = const Color(0xFFF1F5F9);
+                            badgeText = AppColors.textMuted;
+                            label = 'Lunas';
+                          } else {
+                            badgeBg = const Color(0xFFDCFCE7);
+                            badgeText = const Color(0xFF15803D);
+                            label = transaction.dueDateFormatted ?? 'Aktif';
+                          }
+
+                          return Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                            decoration: BoxDecoration(
+                              color: badgeBg,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              label,
+                              style: TextStyle(
+                                color: badgeText,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 5),
                   Row(
                     children: [
-                      Text(
-                        transaction.transactionCode,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppColors.textMuted,
+                      Expanded(
+                        child: Text(
+                          transaction.transactionCode,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: AppColors.textMuted,
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 8),
                       Text(
-                        '•',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Colors.grey.shade400,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        transaction.loanAmountFormatted ?? Formatters.formatCurrency(transaction.loanAmount),
+                        transaction.loanAmountFormatted ??
+                            Formatters.formatCurrency(transaction.loanAmount),
                         style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
                           color: AppColors.primary,
                         ),
                       ),
@@ -467,57 +534,6 @@ class _TransactionBodyState extends State<TransactionBody> {
                   ),
                 ],
               ),
-            ),
-            const SizedBox(width: 8),
-            Builder(
-              builder: (context) {
-                Color badgeBg;
-                Color badgeText;
-                String label;
-
-                if (transaction.isAuctioned) {
-                  badgeBg = const Color(0xFFF1F5F9);
-                  badgeText = const Color(0xFF475569);
-                  label = 'Dilelang';
-                } else if (transaction.isAuctionReady) {
-                  badgeBg = const Color(0xFFFEF2F2);
-                  badgeText = const Color(0xFFDC2626);
-                  label = 'Siap Lelang';
-                } else if (isOverdue) {
-                  badgeBg = const Color(0xFFFEE2E2);
-                  badgeText = const Color(0xFFDC2626);
-                  final days = transaction.daysOverdue ?? 1;
-                  label = '$days hr lewat';
-                } else if (transaction.isDueSoonH3) {
-                  badgeBg = const Color(0xFFFEF3C7);
-                  badgeText = const Color(0xFFD97706);
-                  label = 'H-${transaction.daysUntilDue ?? 3}';
-                } else if (transaction.status.toLowerCase() == 'completed') {
-                  badgeBg = const Color(0xFFF1F5F9);
-                  badgeText = AppColors.textMuted;
-                  label = 'Lunas';
-                } else {
-                  badgeBg = const Color(0xFFDCFCE7);
-                  badgeText = const Color(0xFF15803D);
-                  label = transaction.dueDateFormatted ?? 'Aktif';
-                }
-
-                return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: badgeBg,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      color: badgeText,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                );
-              },
             ),
           ],
         ),

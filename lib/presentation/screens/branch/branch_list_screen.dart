@@ -3,6 +3,8 @@ import 'package:geolocator/geolocator.dart';
 import '../../../config/theme/app_colors.dart';
 import '../../../core/widgets/loading_widget.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/filter_tabs.dart';
+import '../../../core/widgets/osm_map_widget.dart';
 import '../../../data/models/branch_model.dart';
 import '../../../data/repositories/branch_repository.dart';
 
@@ -199,8 +201,11 @@ class _BranchListScreenState extends State<BranchListScreen>
       backgroundColor: AppColors.background,
       body: Column(
         children: [
-          // Header with Search and Tabs
+          // Unified Clean Header
           _buildHeader(),
+
+          // Search & Filter Tabs below Header
+          _buildControls(),
 
           // Content with TabBarView
           Expanded(
@@ -321,6 +326,7 @@ class _BranchListScreenState extends State<BranchListScreen>
 
   Widget _buildHeader() {
     return Container(
+      width: double.infinity,
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
@@ -337,141 +343,274 @@ class _BranchListScreenState extends State<BranchListScreen>
       ),
       child: SafeArea(
         bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Back button and title
-                  Row(
-                    children: [
-                      GestureDetector(
-                        onTap: () => Navigator.pop(context),
-                        child: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.18),
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.25),
-                              width: 1,
-                            ),
-                          ),
-                          child: const Icon(
-                            Icons.arrow_back_ios_new_rounded,
-                            color: Colors.white,
-                            size: 16,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Lokasi Cabang',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          Text(
-                            'Temukan kantor layanan Intira terdekat',
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.85),
-                              fontSize: 11.5,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-
-                  // Search Bar
-                  Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.08),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: TextField(
-                      controller: _searchController,
-                      onChanged: _onSearch,
-                      cursorColor: AppColors.primary,
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 14,
-                      ),
-                      decoration: InputDecoration(
-                        hintText: 'Cari nama kota, jalan, atau cabang...',
-                        hintStyle: TextStyle(
-                          color: Colors.grey.shade400,
-                          fontSize: 13,
-                        ),
-                        prefixIcon: Icon(
-                          Icons.search_rounded,
-                          color: Colors.grey.shade500,
-                          size: 20,
-                        ),
-                        border: InputBorder.none,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                      ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
+          child: Row(
+            children: [
+              GestureDetector(
+                onTap: () => Navigator.pop(context),
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.18),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.25),
+                      width: 1,
                     ),
                   ),
-                ],
-              ),
-            ),
-            // Tab Bar
-            TabBar(
-              controller: _tabController,
-              indicatorColor: const Color(0xFF4ADE80),
-              indicatorWeight: 3,
-              labelColor: Colors.white,
-              unselectedLabelColor: Colors.white.withValues(alpha: 0.65),
-              labelStyle: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 13,
-              ),
-              tabs: const [
-                Tab(
-                  icon: Icon(Icons.storefront_outlined, size: 18),
-                  text: 'Semua Cabang',
+                  child: const Icon(
+                    Icons.arrow_back_ios_new_rounded,
+                    color: Colors.white,
+                    size: 16,
+                  ),
                 ),
-                Tab(
-                  icon: Icon(Icons.near_me_outlined, size: 18),
-                  text: 'Cabang Terdekat',
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Lokasi Cabang',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Temukan kantor layanan Intira terdekat',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.85),
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-            const SizedBox(height: 6),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
+  Widget _buildControls() {
+    return Container(
+      color: AppColors.background,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      child: Column(
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.03),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: TextField(
+              controller: _searchController,
+              onChanged: _onSearch,
+              cursorColor: AppColors.primary,
+              style: const TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 13.5,
+              ),
+              decoration: InputDecoration(
+                hintText: 'Cari nama kota, jalan, atau cabang...',
+                hintStyle: TextStyle(
+                  color: Colors.grey.shade400,
+                  fontSize: 13,
+                ),
+                prefixIcon: Icon(
+                  Icons.search_rounded,
+                  color: Colors.grey.shade500,
+                  size: 20,
+                ),
+                suffixIcon: _searchController.text.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear, size: 18),
+                        onPressed: () {
+                          _searchController.clear();
+                          _onSearch('');
+                        },
+                      )
+                    : null,
+                border: InputBorder.none,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 11,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilterTabs(
+              padding: EdgeInsets.zero,
+              tabs: [
+                FilterTab(
+                  id: 'all',
+                  label: 'Semua Cabang',
+                  count: _allBranches.isNotEmpty ? _allBranches.length : null,
+                ),
+                const FilterTab(
+                  id: 'nearby',
+                  label: 'Cabang Terdekat',
+                ),
+              ],
+              selectedId: _tabController.index == 0 ? 'all' : 'nearby',
+              onChanged: (id) {
+                final targetIndex = id == 'all' ? 0 : 1;
+                if (_tabController.index != targetIndex) {
+                  _tabController.animateTo(targetIndex);
+                }
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBranchMapCard({required bool showUserLocation}) {
+    final branchPins = _filteredBranches
+        .where((b) => b.latitude != null && b.longitude != null)
+        .map(
+          (b) => OsmMapPin(
+            latitude: b.latitude!,
+            longitude: b.longitude!,
+            label: b.name,
+            icon: Icons.storefront_rounded,
+            color: b.isActive ? AppColors.primary : Colors.grey,
+          ),
+        )
+        .toList();
+
+    final hasUserPin = showUserLocation && _currentPosition != null;
+    final pins = <OsmMapPin>[
+      ...branchPins,
+      if (hasUserPin)
+        OsmMapPin(
+          latitude: _currentPosition!.latitude,
+          longitude: _currentPosition!.longitude,
+          label: 'Lokasi Anda',
+          icon: Icons.my_location_rounded,
+          color: const Color(0xFF2563EB),
+        ),
+    ];
+
+    if (pins.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.map_outlined, size: 17, color: AppColors.primary),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Text(
+                  'Peta Lokasi Cabang',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  '${branchPins.length} Titik',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          OsmMapWidget(
+            pins: pins,
+            height: 210,
+            defaultZoom: branchPins.length <= 1 ? 14.5 : 12.2,
+            borderRadius: 12,
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 14,
+            runSpacing: 6,
+            children: [
+              _buildLegendDot(AppColors.primary, 'Cabang Intira'),
+              if (hasUserPin)
+                _buildLegendDot(const Color(0xFF2563EB), 'Lokasi Anda'),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLegendDot(Color color, String label) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 9,
+          height: 9,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 5),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+        ),
+      ],
+    );
+  }
+
   Widget _buildBranchList({bool showDistance = false}) {
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: _filteredBranches.length,
-      itemBuilder: (context, index) {
-        final branch = _filteredBranches[index];
-        return _buildBranchCard(branch, showDistance: showDistance);
-      },
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
+      children: [
+        _buildBranchMapCard(showUserLocation: showDistance),
+        ..._filteredBranches.map(
+          (branch) => _buildBranchCard(branch, showDistance: showDistance),
+        ),
+      ],
     );
   }
 

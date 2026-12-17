@@ -835,10 +835,7 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
               _buildHeader(),
               Expanded(
                 child: SingleChildScrollView(
-                  child: Transform.translate(
-                    offset: const Offset(0, -24),
-                    child: _buildContent(),
-                  ),
+                  child: _buildContent(),
                 ),
               ),
             ],
@@ -851,7 +848,6 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
   Widget _buildHeader() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.only(top: 14, bottom: 42, left: 20, right: 20),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
@@ -868,106 +864,53 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
       ),
       child: SafeArea(
         bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            GestureDetector(
-              onTap: () => Navigator.pop(context),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.25),
-                    width: 1,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
+          child: Row(
+            children: [
+              GestureDetector(
+                onTap: () => Navigator.pop(context),
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.18),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.25),
+                      width: 1,
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.arrow_back_ios_new_rounded,
+                    color: Colors.white,
+                    size: 16,
                   ),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      color: Colors.white,
-                      size: 14,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Kembali',
+                    const Text(
+                      'Ajukan Gadai Online',
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.95),
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w500,
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Isi formulir berikut untuk taksiran barang agunan',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.85),
+                        fontSize: 11.5,
                       ),
                     ),
                   ],
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Ajukan Gadai Online',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Isi formulir berikut untuk taksiran barang agunan',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.85),
-                      fontSize: 12.5,
-                    ),
-                  ),
-                ),
-                if (!_isCheckingLimit) ...[
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: _todaySubmissionCount >= _maxDailySubmissions
-                          ? Colors.red.withValues(alpha: 0.3)
-                          : Colors.white.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      '${_maxDailySubmissions - _todaySubmissionCount}/$_maxDailySubmissions sisa kuota',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildContent() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Container(
-        decoration: AppInputStyles.cardDecoration(),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            children: [
-              const SizedBox(height: 12),
-              _buildStepIndicator(),
-              const SizedBox(height: 24),
-              if (_currentStep == 1) _buildStep1(),
-              if (_currentStep == 2) _buildStep2(),
-              if (_currentStep == 3) _buildStep3(),
             ],
           ),
         ),
@@ -975,69 +918,244 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
     );
   }
 
-  Widget _buildStepIndicator() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-      children: [
-        _buildStep(1, 'Info'),
-        _buildStepDivider(1),
-        _buildStep(2, 'Foto'),
-        _buildStepDivider(2),
-        _buildStep(3, 'Kirim'),
-      ],
+  Widget _buildContent() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+      child: Column(
+        children: [
+          _buildStepIndicator(),
+          const SizedBox(height: 14),
+          if (_currentStep == 1) _buildStep1(),
+          if (_currentStep == 2)
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: AppInputStyles.cardDecoration(),
+              child: _buildStep2(),
+            ),
+          if (_currentStep == 3)
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: AppInputStyles.cardDecoration(),
+              child: _buildStep3(),
+            ),
+        ],
+      ),
     );
   }
 
-  Widget _buildStep(int step, String label) {
-    final isActive = _currentStep >= step;
-    final isCurrent = _currentStep == step;
+  String get _currentStepCaption {
+    switch (_currentStep) {
+      case 1:
+        return 'Langkah 1/3 • Informasi Barang & Layanan';
+      case 2:
+        return 'Langkah 2/3 • Foto Barang Jaminan';
+      default:
+        return 'Langkah 3/3 • Konfirmasi & Kirim';
+    }
+  }
 
-    return Flexible(
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+  Widget _buildStepIndicator() {
+    final quotaFull = _todaySubmissionCount >= _maxDailySubmissions;
+    final remainingQuota = _maxDailySubmissions - _todaySubmissionCount;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      decoration: AppInputStyles.cardDecoration(),
+      child: Column(
         children: [
-          Container(
-            width: 24,
-            height: 24,
-            decoration: BoxDecoration(
-              color: isActive ? AppColors.primary : Colors.grey.shade200,
-              shape: BoxShape.circle,
-            ),
-            child: Center(
-              child: Text(
-                '$step',
-                style: TextStyle(
-                  color: isActive ? Colors.white : Colors.grey.shade500,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 11,
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1E293B),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  _currentStepCaption,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-            ),
+              const Spacer(),
+              if (!_isCheckingLimit)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: quotaFull
+                        ? const Color(0xFFFEE2E2)
+                        : const Color(0xFFDCFCE7),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    '$remainingQuota/$_maxDailySubmissions kuota',
+                    style: TextStyle(
+                      color: quotaFull
+                          ? const Color(0xFFDC2626)
+                          : const Color(0xFF15803D),
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+            ],
           ),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              label,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 10,
-                color: isCurrent ? AppColors.textPrimary : AppColors.textMuted,
-                fontWeight: isCurrent ? FontWeight.w500 : FontWeight.normal,
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              _buildStepNode(
+                step: 1,
+                label: 'Info',
+                icon: Icons.description_outlined,
               ),
-            ),
+              _buildStepTrack(afterStep: 1),
+              _buildStepNode(
+                step: 2,
+                label: 'Foto',
+                icon: Icons.camera_alt_outlined,
+              ),
+              _buildStepTrack(afterStep: 2),
+              _buildStepNode(
+                step: 3,
+                label: 'Kirim',
+                icon: Icons.send_rounded,
+              ),
+            ],
           ),
         ],
       ),
     );
   }
 
-  Widget _buildStepDivider(int afterStep) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Container(
-        width: 16,
-        height: 2,
-        color: _currentStep > afterStep ? AppColors.primary : Colors.grey.shade200,
+  Widget _buildStepNode({
+    required int step,
+    required String label,
+    required IconData icon,
+  }) {
+    final isReached = _currentStep >= step;
+    final isCurrent = _currentStep == step;
+    final isDone = _currentStep > step;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          width: isCurrent ? 34 : 30,
+          height: isCurrent ? 34 : 30,
+          decoration: BoxDecoration(
+            color: isReached ? const Color(0xFF15803D) : Colors.grey.shade200,
+            shape: BoxShape.circle,
+            border: isCurrent
+                ? Border.all(
+                    color: const Color(0xFF86EFAC),
+                    width: 2.5,
+                  )
+                : null,
+            boxShadow: isCurrent
+                ? [
+                    BoxShadow(
+                      color: const Color(0xFF15803D).withValues(alpha: 0.25),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Icon(
+            isDone ? Icons.check_rounded : icon,
+            size: 16,
+            color: isReached ? Colors.white : Colors.grey.shade500,
+          ),
+        ),
+        const SizedBox(height: 5),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: isReached ? FontWeight.w700 : FontWeight.w500,
+            color: isReached ? const Color(0xFF14532D) : AppColors.textMuted,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStepTrack({required int afterStep}) {
+    final isPassed = _currentStep > afterStep;
+    final isActiveSegment = _currentStep == afterStep;
+
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 18, left: 6, right: 6),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 250),
+            height: 4,
+            decoration: BoxDecoration(
+              gradient: isPassed
+                  ? const LinearGradient(
+                      colors: [Color(0xFF15803D), Color(0xFF16A34A)],
+                    )
+                  : isActiveSegment
+                      ? LinearGradient(
+                          colors: [
+                            const Color(0xFF15803D),
+                            const Color(0xFF86EFAC).withValues(alpha: 0.55),
+                            Colors.grey.shade200,
+                          ],
+                        )
+                      : null,
+              color: isPassed || isActiveSegment ? null : Colors.grey.shade200,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFormSectionCard({
+    required String title,
+    required IconData icon,
+    required List<Widget> children,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: AppInputStyles.cardDecoration(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(icon, size: 16, color: AppColors.primary),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Divider(height: 1, color: Colors.grey.shade200),
+          const SizedBox(height: 14),
+          ...children,
+        ],
       ),
     );
   }
@@ -1049,442 +1167,440 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Product Dropdown
-          _buildLabel('Produk Pinjaman', required: true),
-          const SizedBox(height: 8),
-          DropdownButtonFormField<int>(
-            value: _selectedProductId,
-            decoration: _inputDecoration('Pilih Produk'),
-            isExpanded: true,
-            style: const TextStyle(
-              color: AppColors.textPrimary,
-              fontSize: 14,
-            ),
-            items: _products.map((p) {
-              return DropdownMenuItem(
-                value: p.id,
-                child: Text(
-                  p.name,
-                  style: const TextStyle(color: AppColors.textPrimary),
-                ),
-              );
-            }).toList(),
-            onChanged: (value) => setState(() => _selectedProductId = value),
-            validator: (value) => value == null ? 'Pilih produk pinjaman' : null,
-          ),
-          const SizedBox(height: 16),
-
-          // Category Dropdown
-          _buildLabel('Kategori Barang', required: true),
-          const SizedBox(height: 8),
-          DropdownButtonFormField<int>(
-            value: _selectedCategoryId,
-            decoration: _inputDecoration('Pilih Kategori'),
-            isExpanded: true,
-            style: const TextStyle(
-              color: AppColors.textPrimary,
-              fontSize: 14,
-            ),
-            items: _categories.map((c) {
-              return DropdownMenuItem(
-                value: c.id,
-                child: Text(
-                  c.name,
-                  style: const TextStyle(color: AppColors.textPrimary),
-                ),
-              );
-            }).toList(),
-            onChanged: (value) => setState(() => _selectedCategoryId = value),
-            validator: (value) => value == null ? 'Pilih kategori barang' : null,
-          ),
-          const SizedBox(height: 16),
-
-          // Collateral Name
-          _buildLabel('Nama Barang Jaminan', required: true),
-          const SizedBox(height: 8),
-          TextFormField(
-            controller: _collateralNameController,
-            decoration: _inputDecoration('Contoh: Cincin Emas 5 gram'),
-            validator: (value) {
-              if (value == null || value.isEmpty) {
-                return 'Nama barang wajib diisi';
-              }
-              return null;
-            },
-          ),
-          const SizedBox(height: 16),
-
-          // Description
-          _buildLabel('Deskripsi Barang'),
-          const SizedBox(height: 8),
-          TextFormField(
-            controller: _collateralDescriptionController,
-            decoration: _inputDecoration('Deskripsi detail barang (warna, kondisi, dll)'),
-            maxLines: 3,
-          ),
-          const SizedBox(height: 16),
-
-          // Estimated Value
-          _buildLabel('Estimasi Nilai Barang', required: true),
-          const SizedBox(height: 8),
-          TextFormField(
-            controller: _estimatedValueController,
-            decoration: _inputDecoration('0').copyWith(
-              prefixText: 'Rp ',
-            ),
-            keyboardType: TextInputType.number,
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              _ThousandsSeparatorFormatter(),
-            ],
-            textAlign: TextAlign.right,
-            onChanged: (value) {
-              final rawValue = value.replaceAll('.', '');
-              final numValue = double.tryParse(rawValue) ?? 0;
-              if (numValue > 25000000) {
-                _showValueLimitAlert(
-                  'Batas Maksimal',
-                  'Estimasi nilai barang maksimal Rp 25.000.000',
-                );
-                // Reset to max value
-                _estimatedValueController.text = '25.000.000';
-                _estimatedValueController.selection = TextSelection.collapsed(
-                  offset: _estimatedValueController.text.length,
-                );
-              }
-              // Revalidate loan amount if it exceeds new estimated value
-              _validateLoanAgainstEstimate();
-            },
-            validator: (value) {
-              if (value == null || value.isEmpty) {
-                return 'Estimasi nilai barang wajib diisi';
-              }
-              final rawValue = value.replaceAll('.', '');
-              final numValue = double.tryParse(rawValue) ?? 0;
-              if (numValue <= 0) {
-                return 'Masukkan estimasi nilai yang valid';
-              }
-              if (numValue > 25000000) {
-                return 'Maksimal Rp 25.000.000';
-              }
-              return null;
-            },
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Maksimal Rp 25.000.000',
-            style: TextStyle(
-              fontSize: 11,
-              color: AppColors.textMuted,
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // Requested Amount
-          _buildLabel('Jumlah Pinjaman yang Diinginkan', required: true),
-          const SizedBox(height: 8),
-          TextFormField(
-            controller: _requestedAmountController,
-            decoration: _inputDecoration('0').copyWith(
-              prefixText: 'Rp ',
-            ),
-            keyboardType: TextInputType.number,
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              _ThousandsSeparatorFormatter(),
-            ],
-            textAlign: TextAlign.right,
-            style: const TextStyle(fontWeight: FontWeight.w600),
-            onChanged: (value) => _validateLoanAgainstEstimate(),
-            validator: (value) {
-              if (value == null || value.isEmpty) {
-                return 'Jumlah pinjaman wajib diisi';
-              }
-              final rawValue = value.replaceAll('.', '');
-              final loanAmount = double.tryParse(rawValue) ?? 0;
-              if (loanAmount <= 0) {
-                return 'Masukkan jumlah pinjaman yang valid';
-              }
-              // Check against estimated value
-              final estRaw = _estimatedValueController.text.replaceAll('.', '');
-              final estimatedValue = double.tryParse(estRaw) ?? 0;
-              if (estimatedValue > 0 && loanAmount > estimatedValue) {
-                return 'Tidak boleh melebihi estimasi nilai barang';
-              }
-              return null;
-            },
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Maksimal sesuai estimasi nilai barang',
-            style: TextStyle(
-              fontSize: 11,
-              color: AppColors.textMuted,
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // Metode Layanan (TKT-023)
-          _buildLabel('Metode Layanan *'),
-          const SizedBox(height: 8),
-          Row(
+          _buildFormSectionCard(
+            title: 'Informasi Barang',
+            icon: Icons.inventory_2_outlined,
             children: [
-              Expanded(
-                child: _buildServiceOptionCard(
-                  value: 'BRANCH_VISIT',
-                  title: 'Datang ke Cabang',
-                  subtitle: 'Kunjungi cabang langsung',
-                  icon: Icons.storefront_outlined,
+              _buildLabel('Produk Pinjaman', required: true),
+              const SizedBox(height: 6),
+              DropdownButtonFormField<int>(
+                key: ValueKey(_selectedProductId),
+                initialValue: _selectedProductId,
+                decoration: _inputDecoration('Pilih Produk'),
+                isExpanded: true,
+                style: const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 13.5,
                 ),
+                items: _products.map((p) {
+                  return DropdownMenuItem(
+                    value: p.id,
+                    child: Text(
+                      p.name,
+                      style: const TextStyle(color: AppColors.textPrimary),
+                    ),
+                  );
+                }).toList(),
+                onChanged: (value) => setState(() => _selectedProductId = value),
+                validator: (value) => value == null ? 'Pilih produk pinjaman' : null,
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _buildServiceOptionCard(
-                  value: 'HOME_PICKUP',
-                  title: 'Jemput ke Rumah',
-                  subtitle: 'Gratis • Maks. 15 km',
-                  icon: Icons.delivery_dining_outlined,
+              const SizedBox(height: 12),
+
+              _buildLabel('Kategori Barang', required: true),
+              const SizedBox(height: 6),
+              DropdownButtonFormField<int>(
+                key: ValueKey(_selectedCategoryId),
+                initialValue: _selectedCategoryId,
+                decoration: _inputDecoration('Pilih Kategori'),
+                isExpanded: true,
+                style: const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 13.5,
                 ),
+                items: _categories.map((c) {
+                  return DropdownMenuItem(
+                    value: c.id,
+                    child: Text(
+                      c.name,
+                      style: const TextStyle(color: AppColors.textPrimary),
+                    ),
+                  );
+                }).toList(),
+                onChanged: (value) => setState(() => _selectedCategoryId = value),
+                validator: (value) => value == null ? 'Pilih kategori barang' : null,
+              ),
+              const SizedBox(height: 12),
+
+              _buildLabel('Nama Barang Jaminan', required: true),
+              const SizedBox(height: 6),
+              TextFormField(
+                controller: _collateralNameController,
+                decoration: _inputDecoration('Contoh: Cincin Emas 5 gram'),
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Nama barang wajib diisi';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+
+              _buildLabel('Deskripsi Barang'),
+              const SizedBox(height: 6),
+              TextFormField(
+                controller: _collateralDescriptionController,
+                decoration: _inputDecoration('Warna, kelengkapan, kondisi barang (opsional)'),
+                maxLines: 2,
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
 
-          if (_serviceMethod == 'HOME_PICKUP') ...[
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF0FDF4),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFBBF7D0)),
+          _buildFormSectionCard(
+            title: 'Estimasi & Pinjaman',
+            icon: Icons.payments_outlined,
+            children: [
+              _buildLabel('Estimasi Nilai Barang', required: true),
+              const SizedBox(height: 6),
+              TextFormField(
+                controller: _estimatedValueController,
+                decoration: _inputDecoration('0').copyWith(
+                  prefixText: 'Rp ',
+                ),
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  _ThousandsSeparatorFormatter(),
+                ],
+                textAlign: TextAlign.right,
+                onChanged: (value) {
+                  final rawValue = value.replaceAll('.', '');
+                  final numValue = double.tryParse(rawValue) ?? 0;
+                  if (numValue > 25000000) {
+                    _showValueLimitAlert(
+                      'Batas Maksimal',
+                      'Estimasi nilai barang maksimal Rp 25.000.000',
+                    );
+                    _estimatedValueController.text = '25.000.000';
+                    _estimatedValueController.selection = TextSelection.collapsed(
+                      offset: _estimatedValueController.text.length,
+                    );
+                  }
+                  _validateLoanAgainstEstimate();
+                },
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Estimasi nilai barang wajib diisi';
+                  }
+                  final rawValue = value.replaceAll('.', '');
+                  final numValue = double.tryParse(rawValue) ?? 0;
+                  if (numValue <= 0) {
+                    return 'Masukkan estimasi nilai yang valid';
+                  }
+                  if (numValue > 25000000) {
+                    return 'Maksimal Rp 25.000.000';
+                  }
+                  return null;
+                },
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              const SizedBox(height: 4),
+              const Text(
+                'Maksimal Rp 25.000.000',
+                style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+              ),
+              const SizedBox(height: 12),
+
+              _buildLabel('Jumlah Pinjaman yang Diinginkan', required: true),
+              const SizedBox(height: 6),
+              TextFormField(
+                controller: _requestedAmountController,
+                decoration: _inputDecoration('0').copyWith(
+                  prefixText: 'Rp ',
+                ),
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  _ThousandsSeparatorFormatter(),
+                ],
+                textAlign: TextAlign.right,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+                onChanged: (value) => _validateLoanAgainstEstimate(),
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Jumlah pinjaman wajib diisi';
+                  }
+                  final rawValue = value.replaceAll('.', '');
+                  final loanAmount = double.tryParse(rawValue) ?? 0;
+                  if (loanAmount <= 0) {
+                    return 'Masukkan jumlah pinjaman yang valid';
+                  }
+                  final estRaw = _estimatedValueController.text.replaceAll('.', '');
+                  final estimatedValue = double.tryParse(estRaw) ?? 0;
+                  if (estimatedValue > 0 && loanAmount > estimatedValue) {
+                    return 'Tidak boleh melebihi estimasi nilai barang';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Maksimal sesuai estimasi nilai barang',
+                style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          _buildFormSectionCard(
+            title: 'Metode & Lokasi Layanan',
+            icon: Icons.storefront_outlined,
+            children: [
+              _buildLabel('Metode Layanan', required: true),
+              const SizedBox(height: 8),
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.location_on, size: 18, color: Color(0xFF15803D)),
-                      const SizedBox(width: 6),
-                      const Expanded(
-                        child: Text(
-                          'Detail Penjemputan Petugas (Gratis)',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF14532D),
-                          ),
-                        ),
-                      ),
-                      TextButton.icon(
-                        onPressed: _isGettingLocation ? null : _fetchPickupLocation,
-                        icon: _isGettingLocation
-                            ? const SizedBox(
-                                width: 14,
-                                height: 14,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.my_location, size: 16),
-                        label: Text(
-                          _isGettingLocation ? 'Mencari...' : 'Lokasi GPS',
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (_pickupLatitude != null && _pickupLongitude != null) ...[
-                    Builder(
-                      builder: (context) {
-                        final selectedBranch = _selectedBranchId != null
-                            ? _branches.where((b) => b.id == _selectedBranchId).firstOrNull
-                            : null;
-                        final dist = selectedBranch != null ? _distanceToBranchKm(selectedBranch) : null;
-                        final outOfRange = dist != null && dist > 15.0;
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            OsmMapWidget(
-                              pins: [
-                                OsmMapPin(
-                                  latitude: _pickupLatitude!,
-                                  longitude: _pickupLongitude!,
-                                  label: 'Lokasi Jemput Anda',
-                                  icon: Icons.home,
-                                  color: const Color(0xFFDC2626),
-                                ),
-                                if (selectedBranch != null &&
-                                    selectedBranch.latitude != null &&
-                                    selectedBranch.longitude != null)
-                                  OsmMapPin(
-                                    latitude: selectedBranch.latitude!,
-                                    longitude: selectedBranch.longitude!,
-                                    label: selectedBranch.name,
-                                    icon: Icons.storefront,
-                                    color: const Color(0xFF2563EB),
-                                  ),
-                              ],
-                              height: 150,
-                              borderRadius: 10,
-                            ),
-                            const SizedBox(height: 8),
-                            Container(
-                              margin: const EdgeInsets.only(bottom: 10),
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: outOfRange ? const Color(0xFFFEF2F2) : Colors.white,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: outOfRange ? const Color(0xFFFECACA) : const Color(0xFFBBF7D0),
-                                ),
-                              ),
-                              child: Text(
-                                dist != null
-                                    ? 'Titik GPS tersimpan • Jarak ke ${selectedBranch!.name}: ${dist.toStringAsFixed(1)} km ${outOfRange ? "(Melebihi maks. 15 km!)" : "(Dalam jangkauan)"}'
-                                    : 'Titik GPS tersimpan: ${_pickupLatitude!.toStringAsFixed(5)}, ${_pickupLongitude!.toStringAsFixed(5)}',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: outOfRange ? const Color(0xFFB91C1C) : const Color(0xFF15803D),
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ] else if (!_isGettingLocation) ...[
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFFBEB),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFFFDE68A)),
-                      ),
-                      child: const Text(
-                        'Tekan "Lokasi GPS" agar titik lokasi rumah Anda tampil di peta petugas penjemput.',
-                        style: TextStyle(fontSize: 11.5, color: Color(0xFF92400E)),
-                      ),
-                    ),
-                  ],
-                  TextFormField(
-                    controller: _pickupAddressController,
-                    decoration: _inputDecoration('Alamat lengkap penjemputan barang *'),
-                    maxLines: 2,
-                    validator: (value) {
-                      if (_serviceMethod == 'HOME_PICKUP' && (value == null || value.trim().isEmpty)) {
-                        return 'Alamat penjemputan wajib diisi';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  InkWell(
-                    onTap: _pickSchedule,
-                    borderRadius: BorderRadius.circular(10),
-                    child: InputDecorator(
-                      decoration: _inputDecoration('Jadwal Jemput Diinginkan (Opsional)'),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            _pickupSchedule != null
-                                ? DateFormat('dd MMM yyyy, HH:mm').format(_pickupSchedule!)
-                                : 'Pilih tanggal & jam jemput',
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              color: _pickupSchedule != null ? AppColors.textPrimary : AppColors.textMuted,
-                            ),
-                          ),
-                          const Icon(Icons.calendar_today_outlined, size: 17, color: AppColors.textSecondary),
-                        ],
-                      ),
+                  Expanded(
+                    child: _buildServiceOptionCard(
+                      value: 'BRANCH_VISIT',
+                      title: 'Datang ke Cabang',
+                      subtitle: 'Kunjungi cabang langsung',
+                      icon: Icons.storefront_outlined,
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  TextFormField(
-                    controller: _pickupNotesController,
-                    decoration: _inputDecoration('Patokan rumah / warna pagar (opsional)'),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _buildServiceOptionCard(
+                      value: 'HOME_PICKUP',
+                      title: 'Jemput ke Rumah',
+                      subtitle: 'Gratis • Maks. 15 km',
+                      icon: Icons.delivery_dining_outlined,
+                    ),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: 16),
-          ],
+              const SizedBox(height: 12),
 
-          // Branch Dropdown
-          _buildLabel(_serviceMethod == 'HOME_PICKUP' ? 'Cabang Terdekat / Pelaksana' : 'Cabang Preferensi'),
-          const SizedBox(height: 8),
-          DropdownButtonFormField<int>(
-            key: ValueKey(_selectedBranchId),
-            initialValue: _selectedBranchId,
-            decoration: _inputDecoration('Pilih Cabang (Opsional)'),
-            isExpanded: true,
-            style: const TextStyle(
-              color: AppColors.textPrimary,
-              fontSize: 14,
-            ),
-            items: _branches.map((b) {
-              final dist = _distanceToBranchKm(b);
-              final label = dist != null
-                  ? '${b.name} (${dist.toStringAsFixed(1)} km)'
-                  : b.name;
-              return DropdownMenuItem(
-                value: b.id,
-                child: Text(
-                  label,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: AppColors.textPrimary),
+              if (_serviceMethod == 'HOME_PICKUP') ...[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF0FDF4),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFBBF7D0)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.location_on, size: 18, color: Color(0xFF15803D)),
+                          const SizedBox(width: 6),
+                          const Expanded(
+                            child: Text(
+                              'Detail Penjemputan Petugas (Gratis)',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF14532D),
+                              ),
+                            ),
+                          ),
+                          TextButton.icon(
+                            onPressed: _isGettingLocation ? null : _fetchPickupLocation,
+                            icon: _isGettingLocation
+                                ? const SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  )
+                                : const Icon(Icons.my_location, size: 15),
+                            label: Text(
+                              _isGettingLocation ? 'Mencari...' : 'Lokasi GPS',
+                              style: const TextStyle(fontSize: 11.5),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_pickupLatitude != null && _pickupLongitude != null) ...[
+                        Builder(
+                          builder: (context) {
+                            final selectedBranch = _selectedBranchId != null
+                                ? _branches.where((b) => b.id == _selectedBranchId).firstOrNull
+                                : null;
+                            final dist = selectedBranch != null ? _distanceToBranchKm(selectedBranch) : null;
+                            final outOfRange = dist != null && dist > 15.0;
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                OsmMapWidget(
+                                  pins: [
+                                    OsmMapPin(
+                                      latitude: _pickupLatitude!,
+                                      longitude: _pickupLongitude!,
+                                      label: 'Lokasi Jemput Anda',
+                                      icon: Icons.home,
+                                      color: const Color(0xFFDC2626),
+                                    ),
+                                    if (selectedBranch != null &&
+                                        selectedBranch.latitude != null &&
+                                        selectedBranch.longitude != null)
+                                      OsmMapPin(
+                                        latitude: selectedBranch.latitude!,
+                                        longitude: selectedBranch.longitude!,
+                                        label: selectedBranch.name,
+                                        icon: Icons.storefront,
+                                        color: const Color(0xFF2563EB),
+                                      ),
+                                  ],
+                                  height: 150,
+                                  borderRadius: 10,
+                                ),
+                                const SizedBox(height: 8),
+                                Container(
+                                  margin: const EdgeInsets.only(bottom: 10),
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: outOfRange ? const Color(0xFFFEF2F2) : Colors.white,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: outOfRange ? const Color(0xFFFECACA) : const Color(0xFFBBF7D0),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    dist != null
+                                        ? 'Titik GPS tersimpan • Jarak ke ${selectedBranch!.name}: ${dist.toStringAsFixed(1)} km ${outOfRange ? "(Melebihi maks. 15 km!)" : "(Dalam jangkauan)"}'
+                                        : 'Titik GPS tersimpan: ${_pickupLatitude!.toStringAsFixed(5)}, ${_pickupLongitude!.toStringAsFixed(5)}',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: outOfRange ? const Color(0xFFB91C1C) : const Color(0xFF15803D),
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                      ] else if (!_isGettingLocation) ...[
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFFBEB),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFFFDE68A)),
+                          ),
+                          child: const Text(
+                            'Tekan "Lokasi GPS" agar titik lokasi rumah Anda tampil di peta petugas penjemput.',
+                            style: TextStyle(fontSize: 11.5, color: Color(0xFF92400E)),
+                          ),
+                        ),
+                      ],
+                      TextFormField(
+                        controller: _pickupAddressController,
+                        decoration: _inputDecoration('Alamat lengkap penjemputan barang *'),
+                        maxLines: 2,
+                        validator: (value) {
+                          if (_serviceMethod == 'HOME_PICKUP' && (value == null || value.trim().isEmpty)) {
+                            return 'Alamat penjemputan wajib diisi';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 10),
+                      InkWell(
+                        onTap: _pickSchedule,
+                        borderRadius: BorderRadius.circular(10),
+                        child: InputDecorator(
+                          decoration: _inputDecoration('Jadwal Jemput Diinginkan (Opsional)'),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                _pickupSchedule != null
+                                    ? DateFormat('dd MMM yyyy, HH:mm').format(_pickupSchedule!)
+                                    : 'Pilih tanggal & jam jemput',
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  color: _pickupSchedule != null ? AppColors.textPrimary : AppColors.textMuted,
+                                ),
+                              ),
+                              const Icon(Icons.calendar_today_outlined, size: 17, color: AppColors.textSecondary),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      TextFormField(
+                        controller: _pickupNotesController,
+                        decoration: _inputDecoration('Patokan rumah / warna pagar (opsional)'),
+                      ),
+                    ],
+                  ),
                 ),
-              );
-            }).toList(),
-            onChanged: (value) => setState(() => _selectedBranchId = value),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            _serviceMethod == 'HOME_PICKUP'
-                ? 'Radius maksimal layanan jemput ke rumah adalah 15 km dari cabang'
-                : 'Cabang yang ingin Anda kunjungi untuk proses gadai',
-            style: TextStyle(
-              fontSize: 11,
-              color: AppColors.textMuted,
-            ),
-          ),
-          const SizedBox(height: 16),
+                const SizedBox(height: 12),
+              ],
 
-          // Notes
-          _buildLabel('Catatan Tambahan'),
-          const SizedBox(height: 8),
-          TextFormField(
-            controller: _notesController,
-            decoration: _inputDecoration('Catatan untuk admin (opsional)'),
-            maxLines: 2,
-          ),
-          const SizedBox(height: 24),
+              _buildLabel(_serviceMethod == 'HOME_PICKUP' ? 'Cabang Terdekat / Pelaksana' : 'Cabang Preferensi'),
+              const SizedBox(height: 6),
+              DropdownButtonFormField<int>(
+                key: ValueKey(_selectedBranchId),
+                initialValue: _selectedBranchId,
+                decoration: _inputDecoration('Pilih Cabang (Opsional)'),
+                isExpanded: true,
+                style: const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 13.5,
+                ),
+                items: _branches.map((b) {
+                  final dist = _distanceToBranchKm(b);
+                  final label = dist != null
+                      ? '${b.name} (${dist.toStringAsFixed(1)} km)'
+                      : b.name;
+                  return DropdownMenuItem(
+                    value: b.id,
+                    child: Text(
+                      label,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: AppColors.textPrimary),
+                    ),
+                  );
+                }).toList(),
+                onChanged: (value) => setState(() => _selectedBranchId = value),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                _serviceMethod == 'HOME_PICKUP'
+                    ? 'Radius maksimal layanan jemput ke rumah adalah 15 km dari cabang'
+                    : 'Cabang yang ingin Anda kunjungi untuk proses gadai',
+                style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+              ),
+              const SizedBox(height: 12),
 
-          // Next Button
+              _buildLabel('Catatan Tambahan'),
+              const SizedBox(height: 6),
+              TextFormField(
+                controller: _notesController,
+                decoration: _inputDecoration('Catatan untuk admin (opsional)'),
+                maxLines: 2,
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+
           SizedBox(
             width: double.infinity,
+            height: 48,
             child: ElevatedButton(
               onPressed: _nextStep,
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
-                padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
-              child: Row(
+              child: const Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Text(
-                    'Lanjut',
+                  Text(
+                    'Lanjut ke Foto Barang',
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
-                      fontSize: 15,
+                      fontSize: 14.5,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  const Icon(Icons.arrow_forward, size: 18),
+                  SizedBox(width: 8),
+                  Icon(Icons.arrow_forward_rounded, size: 18),
                 ],
               ),
             ),

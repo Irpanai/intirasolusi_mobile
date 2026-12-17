@@ -392,19 +392,23 @@ class _DashboardBodyState extends State<DashboardBody> {
                 ),
               ),
               Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
                     Icons.verified_user_outlined,
                     color: Colors.white.withValues(alpha: 0.75),
-                    size: 17,
+                    size: 16,
                   ),
                   const SizedBox(width: 4),
-                  Text(
-                    'Terdaftar & Aman',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.75),
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w500,
+                  Flexible(
+                    child: Text(
+                      'Terdaftar & Aman',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.75),
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
                 ],
@@ -1036,42 +1040,94 @@ class _DashboardBodyState extends State<DashboardBody> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    transaction.collateralName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
-                      color: AppColors.textPrimary,
-                    ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          transaction.collateralName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 14,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Builder(
+                        builder: (context) {
+                          Color badgeBg;
+                          Color badgeText;
+                          String label;
+
+                          if (transaction.isAuctioned) {
+                            badgeBg = const Color(0xFFF1F5F9);
+                            badgeText = const Color(0xFF475569);
+                            label = 'Dilelang';
+                          } else if (transaction.isAuctionReady) {
+                            badgeBg = const Color(0xFFFEF2F2);
+                            badgeText = const Color(0xFFDC2626);
+                            label = 'Siap Lelang';
+                          } else if (isOverdue) {
+                            badgeBg = const Color(0xFFFEE2E2);
+                            badgeText = const Color(0xFFDC2626);
+                            final days = transaction.daysOverdue ?? 1;
+                            label = '$days hr lewat';
+                          } else if (transaction.isDueSoonH3) {
+                            badgeBg = const Color(0xFFFEF3C7);
+                            badgeText = const Color(0xFFD97706);
+                            label = 'H-${transaction.daysUntilDue ?? 3}';
+                          } else {
+                            badgeBg = const Color(0xFFDCFCE7);
+                            badgeText = const Color(0xFF15803D);
+                            label = transaction.daysUntilDue != null
+                                ? '${transaction.daysUntilDue} hari lagi'
+                                : 'Aktif';
+                          }
+
+                          return Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                            decoration: BoxDecoration(
+                              color: badgeBg,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              label,
+                              style: TextStyle(
+                                color: badgeText,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 5),
                   Row(
                     children: [
-                      Text(
-                        transaction.code,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppColors.textMuted,
+                      Expanded(
+                        child: Text(
+                          transaction.code,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: AppColors.textMuted,
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 6),
-                      Text(
-                        '•',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Colors.grey.shade400,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 8),
                       Text(
                         transaction.loanAmountFormatted.isNotEmpty
                             ? transaction.loanAmountFormatted
                             : Formatters.formatCurrency(transaction.loanAmount),
                         style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
                           color: AppColors.primary,
                         ),
                       ),
@@ -1079,55 +1135,6 @@ class _DashboardBodyState extends State<DashboardBody> {
                   ),
                 ],
               ),
-            ),
-            const SizedBox(width: 8),
-            Builder(
-              builder: (context) {
-                Color badgeBg;
-                Color badgeText;
-                String label;
-
-                if (transaction.isAuctioned) {
-                  badgeBg = const Color(0xFFF1F5F9);
-                  badgeText = const Color(0xFF475569);
-                  label = 'Dilelang';
-                } else if (transaction.isAuctionReady) {
-                  badgeBg = const Color(0xFFFEF2F2);
-                  badgeText = const Color(0xFFDC2626);
-                  label = 'Siap Lelang';
-                } else if (isOverdue) {
-                  badgeBg = const Color(0xFFFEE2E2);
-                  badgeText = const Color(0xFFDC2626);
-                  final days = transaction.daysOverdue ?? 1;
-                  label = '$days hr lewat';
-                } else if (transaction.isDueSoonH3) {
-                  badgeBg = const Color(0xFFFEF3C7);
-                  badgeText = const Color(0xFFD97706);
-                  label = 'H-${transaction.daysUntilDue ?? 3}';
-                } else {
-                  badgeBg = const Color(0xFFDCFCE7);
-                  badgeText = const Color(0xFF15803D);
-                  label = transaction.daysUntilDue != null
-                      ? '${transaction.daysUntilDue} hari lagi'
-                      : 'Aktif';
-                }
-
-                return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: badgeBg,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      color: badgeText,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                );
-              },
             ),
           ],
         ),
@@ -1212,41 +1219,67 @@ class _DashboardBodyState extends State<DashboardBody> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    request.collateralName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
-                      color: AppColors.textPrimary,
-                    ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          request.collateralName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 14,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                        decoration: BoxDecoration(
+                          color: statusInfo.color.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          _getStatusLabel(request.status),
+                          style: TextStyle(
+                            color: statusInfo.color,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 3),
-                  Text(
-                    '${request.code} • ${request.loanAmountFormatted.isNotEmpty ? request.loanAmountFormatted : Formatters.formatCurrency(request.loanAmount)}',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
-                    ),
+                  const SizedBox(height: 5),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          request.code,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        request.loanAmountFormatted.isNotEmpty
+                            ? request.loanAmountFormatted
+                            : Formatters.formatCurrency(request.loanAmount),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: statusInfo.color.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                _getStatusLabel(request.status),
-                style: TextStyle(
-                  color: statusInfo.color,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                ),
               ),
             ),
           ],
