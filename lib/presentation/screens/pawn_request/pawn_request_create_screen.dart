@@ -1174,7 +1174,7 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
               _buildLabel('Produk Pinjaman', required: true),
               const SizedBox(height: 6),
               DropdownButtonFormField<int>(
-                key: ValueKey(_selectedProductId),
+                key: ValueKey('product_$_selectedProductId'),
                 initialValue: _selectedProductId,
                 decoration: _inputDecoration('Pilih Produk'),
                 isExpanded: true,
@@ -1199,7 +1199,7 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
               _buildLabel('Kategori Barang', required: true),
               const SizedBox(height: 6),
               DropdownButtonFormField<int>(
-                key: ValueKey(_selectedCategoryId),
+                key: ValueKey('category_$_selectedCategoryId'),
                 initialValue: _selectedCategoryId,
                 decoration: _inputDecoration('Pilih Kategori'),
                 isExpanded: true,
@@ -1534,7 +1534,7 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
               _buildLabel(_serviceMethod == 'HOME_PICKUP' ? 'Cabang Terdekat / Pelaksana' : 'Cabang Preferensi'),
               const SizedBox(height: 6),
               DropdownButtonFormField<int>(
-                key: ValueKey(_selectedBranchId),
+                key: ValueKey('branch_$_selectedBranchId'),
                 initialValue: _selectedBranchId,
                 decoration: _inputDecoration('Pilih Cabang (Opsional)'),
                 isExpanded: true,
