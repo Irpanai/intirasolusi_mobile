@@ -61,6 +61,7 @@ class SubmitPawnRequest extends PawnRequestEvent {
   final String? pickupSchedule;
   final String? pickupNotes;
   final String? notes;
+  final File? verificationSelfie;
   final List<File> photos;
 
   SubmitPawnRequest({
@@ -78,6 +79,7 @@ class SubmitPawnRequest extends PawnRequestEvent {
     this.pickupSchedule,
     this.pickupNotes,
     this.notes,
+    this.verificationSelfie,
     required this.photos,
   });
 
@@ -97,6 +99,7 @@ class SubmitPawnRequest extends PawnRequestEvent {
         pickupSchedule,
         pickupNotes,
         notes,
+        verificationSelfie,
         photos,
       ];
 }
@@ -294,6 +297,7 @@ class PawnRequestBloc extends Bloc<PawnRequestEvent, PawnRequestState> {
         pickupSchedule: event.pickupSchedule,
         pickupNotes: event.pickupNotes,
         notes: event.notes,
+        verificationSelfie: event.verificationSelfie,
         photos: event.photos,
       );
       emit(PawnRequestSubmitSuccess(requestCode: request.code));

@@ -90,6 +90,7 @@ class ApiClient {
     String path, {
     required List<File> files,
     required String fieldName,
+    Map<String, File>? namedFiles,
     Map<String, dynamic>? extraData,
   }) async {
     final formData = FormData();
@@ -99,6 +100,15 @@ class ApiClient {
         fieldName,
         await MultipartFile.fromFile(file.path),
       ));
+    }
+
+    if (namedFiles != null) {
+      for (final entry in namedFiles.entries) {
+        formData.files.add(MapEntry(
+          entry.key,
+          await MultipartFile.fromFile(entry.value.path),
+        ));
+      }
     }
 
     if (extraData != null) {

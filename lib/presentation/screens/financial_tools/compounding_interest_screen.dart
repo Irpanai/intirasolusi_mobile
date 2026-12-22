@@ -92,6 +92,7 @@ class _CompoundingInterestScreenState extends State<CompoundingInterestScreen> {
                 ),
               ),
             ),
+            SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom),
           ],
         ),
       ),

@@ -276,7 +276,7 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
                   ...article.attachments!.map((att) => _buildAttachment(att)),
                 ],
 
-                const SizedBox(height: 32),
+                SizedBox(height: 32 + MediaQuery.paddingOf(context).bottom),
               ],
             ),
           ),

@@ -388,7 +388,6 @@ class KtpKonfirmasiScreenState extends State<KtpKonfirmasiScreen> {
                   // ── Tombol Submit ───────────────────────────────────────
                   SizedBox(
                     width: double.infinity,
-                    height: 52,
                     child: ElevatedButton.icon(
                       icon: _isSubmitting
                           ? const SizedBox(
@@ -401,11 +400,13 @@ class KtpKonfirmasiScreenState extends State<KtpKonfirmasiScreen> {
                       label: Text(
                         _isSubmitting ? 'Mengirim...' : 'SUBMIT DATA & FOTO KTP',
                         style: const TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.bold),
+                            fontSize: 15, fontWeight: FontWeight.bold),
                       ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF15803D),
                         foregroundColor: Colors.white,
+                        minimumSize: const Size(0, 50),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -414,7 +415,7 @@ class KtpKonfirmasiScreenState extends State<KtpKonfirmasiScreen> {
                     ),
                   ),
 
-                  const SizedBox(height: 40),
+                  SizedBox(height: 36 + MediaQuery.paddingOf(context).bottom),
                 ],
               ),
             ),

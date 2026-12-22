@@ -27,7 +27,12 @@ class PrivacyPolicyScreen extends StatelessWidget {
           _buildHeader(context),
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                16,
+                16,
+                32 + MediaQuery.paddingOf(context).bottom,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -127,11 +132,14 @@ class PrivacyPolicyScreen extends StatelessWidget {
                     child: OutlinedButton.icon(
                       onPressed: () => _openWebPrivacy(context),
                       icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                      label: const Text('Buka Versi Web (gadaiintira.com/privacy)'),
+                      label: const Text(
+                        'Buka Versi Web (gadaiintira.com/privacy)',
+                        textAlign: TextAlign.center,
+                      ),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: const Color(0xFF15803D),
                         side: const BorderSide(color: Color(0xFF15803D)),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),

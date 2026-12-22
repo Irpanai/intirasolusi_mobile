@@ -440,8 +440,9 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
   }
 
   Widget _buildBody(BuildContext context, PawnRequestModel request) {
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+      padding: EdgeInsets.fromLTRB(16, 14, 16, 28 + bottomInset),
       child: Column(
         children: [
           // Ticket & Collateral Header Card
@@ -493,7 +494,7 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF15803D),
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     elevation: 0,
                   ),
@@ -506,6 +507,13 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
           // Loan Info Card
           _buildLoanCard(request),
           const SizedBox(height: 16),
+
+          // Verification Selfie Card (Nasabah & Barang)
+          if (request.verificationSelfieUrl != null &&
+              request.verificationSelfieUrl!.isNotEmpty) ...[
+            _buildVerificationSelfieCard(context, request.verificationSelfieUrl!),
+            const SizedBox(height: 16),
+          ],
 
           // Photos Card
           if (request.photos != null && request.photos!.isNotEmpty) ...[
@@ -848,6 +856,9 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
     final visitStatus = t?.visitStatus ?? request.visitStatus ?? 'WAITING_ASSIGNMENT';
     final visitLabel = t?.visitStatusLabel ?? request.visitStatusLabel ?? 'Menunggu Penugasan Petugas';
     final officerName = t?.officerName ?? request.assignedOfficerName;
+    final officerPhotoUrl = t?.officerPhotoUrl ?? request.assignedOfficerPhotoUrl;
+    final arrivalPhotoUrl = t?.officerArrivalPhotoUrl ?? request.officerArrivalPhotoUrl;
+    final arrivalNotes = t?.visitArrivalNotes ?? request.visitArrivalNotes;
     final custLat = t?.pickupLatitude ?? request.pickupLatitude;
     final custLng = t?.pickupLongitude ?? request.pickupLongitude;
     final brLat = t?.branchLatitude ?? request.branchLatitude;
@@ -950,6 +961,36 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
             ),
             child: Row(
               children: [
+                if (officerName != null) ...[
+                  GestureDetector(
+                    onTap: officerPhotoUrl != null && officerPhotoUrl.isNotEmpty
+                        ? () => _showPhotoViewer(context, [officerPhotoUrl], 0)
+                        : null,
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: const Color(0xFFDCFCE7),
+                        border: Border.all(color: const Color(0xFF16A34A), width: 1.5),
+                      ),
+                      child: ClipOval(
+                        child: (officerPhotoUrl != null && officerPhotoUrl.isNotEmpty)
+                            ? AppNetworkImage(
+                                imageUrl: officerPhotoUrl,
+                                fit: BoxFit.cover,
+                                placeholderIcon: Icons.person_outline_rounded,
+                              )
+                            : const Icon(
+                                Icons.person_rounded,
+                                color: Color(0xFF15803D),
+                                size: 22,
+                              ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                ],
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -992,11 +1033,77 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 _AnimatedRiderAvatar(visitStatus: visitStatus),
               ],
             ),
           ),
+          if (arrivalPhotoUrl != null && arrivalPhotoUrl.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            GestureDetector(
+              onTap: () => _showPhotoViewer(context, [arrivalPhotoUrl], 0),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFBBF7D0)),
+                ),
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: SizedBox(
+                        width: 56,
+                        height: 56,
+                        child: AppNetworkImage(
+                          imageUrl: arrivalPhotoUrl,
+                          fit: BoxFit.cover,
+                          placeholderIcon: Icons.verified_user_outlined,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Row(
+                            children: [
+                              Icon(Icons.verified_rounded, size: 15, color: Color(0xFF15803D)),
+                              SizedBox(width: 4),
+                              Text(
+                                'Foto Verifikasi Petugas Tiba',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF14532D),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            arrivalNotes != null && arrivalNotes.isNotEmpty
+                                ? arrivalNotes
+                                : 'Ketuk foto untuk melihat bukti kedatangan petugas FO.',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.zoom_in_rounded, color: Color(0xFF15803D), size: 20),
+                  ],
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           // ShopeeFood-style animated progress stepper
           _AnimatedVisitProgressBar(
@@ -1063,6 +1170,76 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
                 color: valueColor ?? AppColors.textPrimary,
                 fontWeight: isBold ? FontWeight.w600 : FontWeight.w500,
                 fontSize: 14,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVerificationSelfieCard(BuildContext context, String selfieUrl) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFBBF7D0)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.verified_user_outlined, color: Color(0xFF15803D), size: 20),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Foto Verifikasi Selfie & Barang',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFDCFCE7),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Text(
+                  'Kamera Langsung',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF15803D),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          GestureDetector(
+            onTap: () => _showPhotoViewer(context, [selfieUrl], 0),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: SizedBox(
+                width: double.infinity,
+                height: 190,
+                child: AppNetworkImage(
+                  imageUrl: selfieUrl,
+                  fit: BoxFit.cover,
+                  placeholderIcon: Icons.person_outline_rounded,
+                ),
               ),
             ),
           ),

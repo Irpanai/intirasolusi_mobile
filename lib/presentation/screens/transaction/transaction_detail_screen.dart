@@ -1,7 +1,10 @@
+import 'dart:convert';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:barcode_widget/barcode_widget.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../blocs/transaction/transaction_bloc.dart';
 import '../../../config/theme/app_colors.dart';
 import '../../../core/widgets/loading_widget.dart';
@@ -12,6 +15,7 @@ import '../../../core/utils/image_utils.dart';
 import '../../../core/widgets/app_network_image.dart';
 import '../../../core/widgets/osm_map_widget.dart';
 import '../../../data/models/transaction_model.dart';
+import '../../../data/repositories/transaction_repository.dart';
 
 class TransactionDetailScreen extends StatefulWidget {
   final String transactionCode;
@@ -26,12 +30,91 @@ class TransactionDetailScreen extends StatefulWidget {
 }
 
 class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
+  final TransactionRepository _transactionRepository = TransactionRepository();
+  bool _isDownloadingPdf = false;
+
   @override
   void initState() {
     super.initState();
     context.read<TransactionBloc>().add(
       TransactionLoadDetail(code: widget.transactionCode),
     );
+  }
+
+  Future<void> _downloadAkadPdf(BuildContext context, TransactionDetailModel tx) async {
+    if (_isDownloadingPdf) return;
+    setState(() => _isDownloadingPdf = true);
+    try {
+      final url = await _transactionRepository.getAkadPdfSignedUrl(tx.transactionCode);
+      final uri = Uri.parse(url);
+      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!launched && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Tidak dapat membuka pengunduh PDF')),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal mengunduh PDF akad: $e'), backgroundColor: Colors.red),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isDownloadingPdf = false);
+    }
+  }
+
+  Future<void> _openDigitalSignaturePad(
+    BuildContext context,
+    TransactionDetailModel tx, {
+    VoidCallback? onSignedInSheet,
+  }) async {
+    final Uint8List? pngBytes = await showDialog<Uint8List>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _DigitalSignaturePadDialog(
+        akadNumber: tx.akadNumber?.replaceFirst(RegExp(r'^SBG-'), '') ?? tx.transactionCode,
+      ),
+    );
+
+    if (pngBytes == null || !context.mounted) return;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+
+    try {
+      final base64Sig = 'data:image/png;base64,${base64Encode(pngBytes)}';
+      await _transactionRepository.signAkad(
+        tx.transactionCode,
+        signatureBase64: base64Sig,
+      );
+      if (context.mounted) {
+        Navigator.pop(context); // Close loading dialog
+        onSignedInSheet?.call();
+        context.read<TransactionBloc>().add(TransactionLoadDetail(code: widget.transactionCode));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Surat Akad Gadai Digital berhasil ditandatangani & disahkan'),
+            backgroundColor: AppColors.success,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        Navigator.pop(context); // Close loading dialog
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal menyimpan tanda tangan: $e'),
+            backgroundColor: Colors.red,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
   }
 
   @override
@@ -206,7 +289,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
         // Action Buttons (hanya tampil jika transaksi masih aktif / belum selesai/void)
         if (!isClosedOrInactive) _buildActions(tx),
 
-        const SizedBox(height: 32),
+        SizedBox(height: 32 + MediaQuery.paddingOf(context).bottom),
       ],
     );
   }
@@ -1073,28 +1156,74 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
               valueColor: Colors.deepOrange.shade700,
               isBold: true,
             ),
+          _buildAkadRow(
+            'Pengesahan Digital',
+            tx.digitalAkad?.isSigned == true
+                ? 'Sudah TTD Digital (${tx.digitalAkad?.signedAt ?? "-"})'
+                : 'Belum Ditandatangani Digital',
+            valueColor: tx.digitalAkad?.isSigned == true
+                ? const Color(0xFF15803D)
+                : const Color(0xFFB45309),
+            isBold: true,
+          ),
 
           const SizedBox(height: 12),
 
-          // Tombol Buka Lembar Akad Digital
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: () => _showDigitalAkadSheet(context, tx),
-              icon: const Icon(Icons.description_outlined, size: 18),
-              label: const Text(
-                'Lihat Lembar Perjanjian Gadai',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-              ),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF15803D),
-                side: const BorderSide(color: Color(0xFF16A34A), width: 1.2),
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
+          // Tombol Buka Lembar Akad Digital & Unduh PDF
+          Row(
+            children: [
+              Expanded(
+                flex: 3,
+                child: ElevatedButton.icon(
+                  onPressed: () => _showDigitalAkadSheet(context, tx),
+                  icon: Icon(
+                    tx.digitalAkad?.isSigned == true
+                        ? Icons.verified_outlined
+                        : Icons.draw_rounded,
+                    size: 17,
+                  ),
+                  label: Text(
+                    tx.digitalAkad?.isSigned == true
+                        ? 'Lihat Akad Digital'
+                        : 'Lihat & TTD Akad',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF15803D),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
                 ),
               ),
-            ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 2,
+                child: OutlinedButton.icon(
+                  onPressed: _isDownloadingPdf ? null : () => _downloadAkadPdf(context, tx),
+                  icon: const Icon(Icons.picture_as_pdf_outlined, size: 17),
+                  label: Text(
+                    _isDownloadingPdf ? '...' : 'PDF',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF15803D),
+                    side: const BorderSide(color: Color(0xFF16A34A), width: 1.2),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -1568,20 +1697,26 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                         ),
                         const SizedBox(height: 12),
 
-                        // VIII. PENGESAHAN
-                        _buildPaperSectionHeader('VIII. PENGESAHAN'),
+                        // VIII. PENGESAHAN & QR VALIDASI DIGITAL
+                        _buildPaperSectionHeader('VIII. PENGESAHAN DIGITAL & QR VALIDASI'),
                         const Text(
                           'Demikian kuitansi perjanjian ini dibuat dalam rangkap resmi dengan masing-masing mempunyai kekuatan hukum yang sama dan kedua belah pihak sudah membaca, memahami & menyepakati isi dari perjanjiannya.',
                           style: TextStyle(fontSize: 11, height: 1.35, color: Color(0xFF334155)),
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 12),
                         Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
                             Expanded(
                               child: Column(
                                 children: [
                                   const Text('PIHAK PERTAMA', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                                  const SizedBox(height: 24),
+                                  const SizedBox(height: 6),
+                                  const Text(
+                                    '(Disahkan Sistem)',
+                                    style: TextStyle(fontSize: 9.5, fontStyle: FontStyle.italic, color: Color(0xFF64748B)),
+                                  ),
+                                  const SizedBox(height: 22),
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                                     decoration: const BoxDecoration(
@@ -1590,18 +1725,55 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                                     child: Text(
                                       foName.toUpperCase(),
                                       textAlign: TextAlign.center,
-                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                                      style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold),
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                            const SizedBox(width: 16),
+                            const SizedBox(width: 12),
                             Expanded(
                               child: Column(
                                 children: [
                                   const Text('PIHAK KEDUA', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                                  const SizedBox(height: 24),
+                                  const SizedBox(height: 6),
+                                  if (tx.digitalAkad?.isSigned == true &&
+                                      tx.digitalAkad?.signatureUrl != null) ...[
+                                    SizedBox(
+                                      height: 48,
+                                      child: AppNetworkImage(
+                                        imageUrl: tx.digitalAkad!.signatureUrl,
+                                        fit: BoxFit.contain,
+                                        placeholderIcon: Icons.draw_rounded,
+                                      ),
+                                    ),
+                                  ] else
+                                    GestureDetector(
+                                      onTap: () => _openDigitalSignaturePad(
+                                        ctx,
+                                        tx,
+                                        onSignedInSheet: () => Navigator.pop(ctx),
+                                      ),
+                                      child: Container(
+                                        height: 44,
+                                        alignment: Alignment.center,
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFF0FDF4),
+                                          borderRadius: BorderRadius.circular(6),
+                                          border: Border.all(color: const Color(0xFF86EFAC)),
+                                        ),
+                                        child: const Text(
+                                          'Ketuk untuk TTD Digital',
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w600,
+                                            color: Color(0xFF15803D),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  const SizedBox(height: 4),
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                                     decoration: const BoxDecoration(
@@ -1610,13 +1782,90 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                                     child: Text(
                                       customerName,
                                       textAlign: TextAlign.center,
-                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                                      style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold),
                                     ),
                                   ),
+                                  if (tx.digitalAkad?.isSigned == true) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'TTD Digital • ${tx.digitalAkad?.signedAt ?? ""}',
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        fontSize: 8.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF15803D),
+                                      ),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),
                           ],
+                        ),
+                        const SizedBox(height: 12),
+
+                        // QR Validasi Akad Digital
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF0FDF4),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFFBBF7D0)),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(4),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: BarcodeWidget(
+                                  barcode: Barcode.qrCode(),
+                                  data: tx.digitalAkad?.qrPayload ??
+                                      'GASPOL-AKAD|${tx.transactionCode}|$akadNumber',
+                                  width: 68,
+                                  height: 68,
+                                  drawText: false,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      tx.digitalAkad?.isSigned == true
+                                          ? 'AKAD DIGITAL TERVERIFIKASI'
+                                          : 'QR VALIDASI DOKUMEN AKAD',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFF14532D),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    const Text(
+                                      'Pindai QR code ini untuk memverifikasi keaslian dokumen Surat Perjanjian Gadai secara online.',
+                                      style: TextStyle(fontSize: 10, color: Color(0xFF334155), height: 1.3),
+                                    ),
+                                    if (tx.digitalAkad?.verificationToken != null) ...[
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        'Token: ${tx.digitalAkad!.verificationToken!.substring(0, tx.digitalAkad!.verificationToken!.length > 16 ? 16 : tx.digitalAkad!.verificationToken!.length)}...',
+                                        style: const TextStyle(
+                                          fontSize: 9.5,
+                                          fontFamily: 'monospace',
+                                          color: Color(0xFF475569),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                         const SizedBox(height: 14),
 
@@ -1687,7 +1936,12 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
 
               // Bottom Sheet Actions
               Container(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  12,
+                  16,
+                  16 + MediaQuery.paddingOf(ctx).bottom,
+                ),
                 decoration: const BoxDecoration(
                   color: Colors.white,
                   boxShadow: [
@@ -1700,40 +1954,61 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                 ),
                 child: Row(
                   children: [
+                    if (tx.digitalAkad?.isSigned != true) ...[
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: () => _openDigitalSignaturePad(
+                            ctx,
+                            tx,
+                            onSignedInSheet: () => Navigator.pop(ctx),
+                          ),
+                          icon: const Icon(Icons.draw_rounded, size: 17),
+                          label: const Text(
+                            'Tanda Tangani',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF15803D),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                            elevation: 0,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                    ],
                     Expanded(
                       child: OutlinedButton.icon(
-                        onPressed: () {
-                          Clipboard.setData(ClipboardData(text: akadNumber));
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Nomor Akad berhasil disalin'),
-                              duration: Duration(seconds: 2),
-                              behavior: SnackBarBehavior.floating,
-                            ),
-                          );
-                        },
-                        icon: const Icon(Icons.copy_rounded, size: 16),
-                        label: const Text('Salin No. Akad'),
+                        onPressed: _isDownloadingPdf ? null : () => _downloadAkadPdf(ctx, tx),
+                        icon: const Icon(Icons.picture_as_pdf_outlined, size: 17),
+                        label: Text(
+                          _isDownloadingPdf ? 'Mengunduh...' : 'Unduh PDF',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
                           side: const BorderSide(color: AppColors.primary),
                           foregroundColor: AppColors.primary,
                         ),
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: () => Navigator.pop(ctx),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          elevation: 0,
+                    if (tx.digitalAkad?.isSigned == true) ...[
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                            elevation: 0,
+                          ),
+                          child: const Text('Tutup'),
                         ),
-                        child: const Text('Tutup Dokumen'),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),
@@ -2177,7 +2452,12 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
           color: Colors.white,
           borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          16,
+          20,
+          16 + MediaQuery.paddingOf(ctx).bottom,
+        ),
         constraints: BoxConstraints(
           maxHeight: MediaQuery.of(context).size.height * 0.85,
         ),
@@ -2330,7 +2610,12 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
           color: Colors.white,
           borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          16,
+          20,
+          16 + MediaQuery.paddingOf(ctx).bottom,
+        ),
         constraints: BoxConstraints(
           maxHeight: MediaQuery.of(context).size.height * 0.85,
         ),
@@ -2616,20 +2901,25 @@ class _FullImageViewerState extends State<_FullImageViewer> {
       bottomNavigationBar: widget.photos.length > 1
           ? Container(
               color: Colors.black,
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(
-                  widget.photos.length,
-                  (index) => Container(
-                    width: 8,
-                    height: 8,
-                    margin: const EdgeInsets.symmetric(horizontal: 4),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: _currentIndex == index
-                          ? Colors.white
-                          : Colors.white24,
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(
+                      widget.photos.length,
+                      (index) => Container(
+                        width: 8,
+                        height: 8,
+                        margin: const EdgeInsets.symmetric(horizontal: 4),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: _currentIndex == index
+                              ? Colors.white
+                              : Colors.white24,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -2638,4 +2928,237 @@ class _FullImageViewerState extends State<_FullImageViewer> {
           : null,
     );
   }
+}
+
+class _DigitalSignaturePadDialog extends StatefulWidget {
+  final String akadNumber;
+
+  const _DigitalSignaturePadDialog({required this.akadNumber});
+
+  @override
+  State<_DigitalSignaturePadDialog> createState() =>
+      _DigitalSignaturePadDialogState();
+}
+
+class _DigitalSignaturePadDialogState extends State<_DigitalSignaturePadDialog> {
+  final List<List<Offset>> _strokes = [];
+  List<Offset> _currentStroke = [];
+  bool _agreed = true;
+  bool _isExporting = false;
+  static const Size _canvasLogicalSize = Size(320, 170);
+
+  Future<void> _saveSignature() async {
+    if (_strokes.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Silakan goreskan tanda tangan terlebih dahulu')),
+      );
+      return;
+    }
+    if (!_agreed) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Centang persetujuan isi perjanjian terlebih dahulu')),
+      );
+      return;
+    }
+
+    setState(() => _isExporting = true);
+    try {
+      const double scale = 2.0;
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+      canvas.scale(scale, scale);
+
+      final paint = Paint()
+        ..color = const Color(0xFF0F172A)
+        ..strokeWidth = 2.6
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..style = PaintingStyle.stroke;
+
+      for (final stroke in _strokes) {
+        if (stroke.length == 1) {
+          canvas.drawCircle(stroke.first, 1.3, paint..style = PaintingStyle.fill);
+          paint.style = PaintingStyle.stroke;
+        } else if (stroke.length > 1) {
+          final path = Path()..moveTo(stroke.first.dx, stroke.first.dy);
+          for (int i = 1; i < stroke.length; i++) {
+            path.lineTo(stroke[i].dx, stroke[i].dy);
+          }
+          canvas.drawPath(path, paint);
+        }
+      }
+
+      final picture = recorder.endRecording();
+      final img = await picture.toImage(
+        (_canvasLogicalSize.width * scale).toInt(),
+        (_canvasLogicalSize.height * scale).toInt(),
+      );
+      final byteData = await img.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData != null && mounted) {
+        Navigator.pop(context, byteData.buffer.asUint8List());
+      }
+    } finally {
+      if (mounted) setState(() => _isExporting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.draw_rounded, color: Color(0xFF15803D), size: 22),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'Tanda Tangan Digital Akad',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close_rounded, size: 20),
+                  onPressed: _isExporting ? null : () => Navigator.pop(context),
+                ),
+              ],
+            ),
+            Text(
+              'No. Akad: ${widget.akadNumber}',
+              style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+            ),
+            const SizedBox(height: 12),
+            Center(
+              child: Container(
+                width: _canvasLogicalSize.width,
+                height: _canvasLogicalSize.height,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFCBD5E1), width: 1.5),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(11),
+                  child: GestureDetector(
+                    onPanStart: (details) {
+                      setState(() {
+                        _currentStroke = [details.localPosition];
+                        _strokes.add(_currentStroke);
+                      });
+                    },
+                    onPanUpdate: (details) {
+                      final pos = details.localPosition;
+                      if (pos.dx >= 0 &&
+                          pos.dx <= _canvasLogicalSize.width &&
+                          pos.dy >= 0 &&
+                          pos.dy <= _canvasLogicalSize.height) {
+                        setState(() {
+                          _currentStroke.add(pos);
+                        });
+                      }
+                    },
+                    child: CustomPaint(
+                      size: _canvasLogicalSize,
+                      painter: _SignatureStrokePainter(strokes: _strokes),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Goreskan tanda tangan di kotak atas',
+                  style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+                ),
+                TextButton.icon(
+                  onPressed: _strokes.isEmpty || _isExporting
+                      ? null
+                      : () => setState(() => _strokes.clear()),
+                  icon: const Icon(Icons.refresh_rounded, size: 15),
+                  label: const Text('Hapus', style: TextStyle(fontSize: 12)),
+                ),
+              ],
+            ),
+            CheckboxListTile(
+              value: _agreed,
+              onChanged: (val) => setState(() => _agreed = val ?? false),
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              activeColor: const Color(0xFF15803D),
+              title: const Text(
+                'Saya telah membaca, memahami, dan menyetujui seluruh ketentuan Perjanjian Gadai (Pasal 1 - 6).',
+                style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+              ),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: _isExporting ? null : _saveSignature,
+                icon: _isExporting
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Icon(Icons.verified_rounded, size: 18),
+                label: Text(_isExporting ? 'Menyimpan...' : 'Simpan & Sahkan Akad'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF15803D),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SignatureStrokePainter extends CustomPainter {
+  final List<List<Offset>> strokes;
+
+  _SignatureStrokePainter({required this.strokes});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = const Color(0xFF0F172A)
+      ..strokeWidth = 2.6
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..style = PaintingStyle.stroke;
+
+    for (final stroke in strokes) {
+      if (stroke.length == 1) {
+        canvas.drawCircle(stroke.first, 1.3, paint..style = PaintingStyle.fill);
+        paint.style = PaintingStyle.stroke;
+      } else if (stroke.length > 1) {
+        final path = Path()..moveTo(stroke.first.dx, stroke.first.dy);
+        for (int i = 1; i < stroke.length; i++) {
+          path.lineTo(stroke[i].dx, stroke[i].dy);
+        }
+        canvas.drawPath(path, paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SignatureStrokePainter oldDelegate) => true;
 }

@@ -57,4 +57,8 @@ class ApiEndpoints {
   static String transactionDetail(String code) => '/transactions/$code';
   static String transactionHistory(String code) =>
       '/transactions/$code/history';
+  static String transactionSignAkad(String code) =>
+      '/transactions/$code/sign-akad';
+  static String transactionAkadPdfUrl(String code) =>
+      '/transactions/$code/akad-pdf-url';
 }

@@ -604,7 +604,12 @@ class _BranchListScreenState extends State<BranchListScreen>
 
   Widget _buildBranchList({bool showDistance = false}) {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        6,
+        16,
+        24 + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         _buildBranchMapCard(showUserLocation: showDistance),
         ..._filteredBranches.map(

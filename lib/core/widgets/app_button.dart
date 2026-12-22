@@ -32,10 +32,11 @@ class AppButton extends StatelessWidget {
     if (isOutlined) {
       return SizedBox(
         width: width,
-        height: height,
         child: OutlinedButton(
           onPressed: isLoading ? null : onPressed,
           style: OutlinedButton.styleFrom(
+            minimumSize: Size(0, height),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             side: BorderSide(
               color: backgroundColor ?? AppColors.primary,
             ),
@@ -50,10 +51,11 @@ class AppButton extends StatelessWidget {
 
     return SizedBox(
       width: width,
-      height: height,
       child: ElevatedButton(
         onPressed: isLoading ? null : onPressed,
         style: ElevatedButton.styleFrom(
+          minimumSize: Size(0, height),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           backgroundColor: backgroundColor ?? AppColors.primary,
           foregroundColor: textColor ?? Colors.white,
           shape: RoundedRectangleBorder(
@@ -68,8 +70,8 @@ class AppButton extends StatelessWidget {
   Widget _buildChild(Color color) {
     if (isLoading) {
       return SizedBox(
-        height: 24,
-        width: 24,
+        height: 22,
+        width: 22,
         child: CircularProgressIndicator(
           strokeWidth: 2,
           valueColor: AlwaysStoppedAnimation<Color>(color),
@@ -80,14 +82,23 @@ class AppButton extends StatelessWidget {
     if (icon != null) {
       return Row(
         mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(icon, size: 20),
           const SizedBox(width: 8),
-          Text(text),
+          Flexible(
+            child: Text(
+              text,
+              textAlign: TextAlign.center,
+            ),
+          ),
         ],
       );
     }
 
-    return Text(text);
+    return Text(
+      text,
+      textAlign: TextAlign.center,
+    );
   }
 }

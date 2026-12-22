@@ -71,6 +71,7 @@ class _EmergencyFundScreenState extends State<EmergencyFundScreen> {
                 ),
               ),
             ),
+            SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom),
           ],
         ),
       ),

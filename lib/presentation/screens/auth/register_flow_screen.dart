@@ -293,16 +293,19 @@ class _RegisterFlowScreenState extends State<RegisterFlowScreen> {
               _buildHeader(),
               _buildStepIndicator(),
               Expanded(
-                child: PageView(
-                  controller: _pageController,
-                  physics: const NeverScrollableScrollPhysics(),
-                  onPageChanged: (i) => setState(() => _currentStep = i),
-                  children: [
-                    _buildStep1(),
-                    _buildStep2(),
-                    _buildStepSelfie(),
-                    _buildStep3(),
-                  ],
+                child: SafeArea(
+                  top: false,
+                  child: PageView(
+                    controller: _pageController,
+                    physics: const NeverScrollableScrollPhysics(),
+                    onPageChanged: (i) => setState(() => _currentStep = i),
+                    children: [
+                      _buildStep1(),
+                      _buildStep2(),
+                      _buildStepSelfie(),
+                      _buildStep3(),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -591,25 +594,30 @@ class _RegisterFlowScreenState extends State<RegisterFlowScreen> {
               const SizedBox(height: 26),
               SizedBox(
                 width: double.infinity,
-                height: 48,
                 child: ElevatedButton(
                   onPressed: _validateAndNext,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF15803D),
                     foregroundColor: Colors.white,
                     elevation: 0,
+                    minimumSize: const Size(0, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  child: Row(
+                  child: const Row(
                     mainAxisAlignment: MainAxisAlignment.center,
-                    children: const [
-                      Text(
-                        'Lanjutkan',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          'Lanjutkan',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                       SizedBox(width: 8),
@@ -903,7 +911,6 @@ class _RegisterFlowScreenState extends State<RegisterFlowScreen> {
             const SizedBox(height: 26),
             SizedBox(
               width: double.infinity,
-              height: 48,
               child: ElevatedButton(
                 onPressed: (_ktpImage != null && !_isProcessingOcr)
                     ? _goToSelfie
@@ -914,18 +921,24 @@ class _RegisterFlowScreenState extends State<RegisterFlowScreen> {
                   foregroundColor: Colors.white,
                   disabledForegroundColor: const Color(0xFF94A3B8),
                   elevation: 0,
+                  minimumSize: const Size(0, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                child: Row(
+                child: const Row(
                   mainAxisAlignment: MainAxisAlignment.center,
-                  children: const [
-                    Text(
-                      'Lanjut ke Foto Selfie',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        'Lanjut ke Foto Selfie',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                     SizedBox(width: 8),
@@ -1108,7 +1121,6 @@ class _RegisterFlowScreenState extends State<RegisterFlowScreen> {
             if (!hasSelfie) ...[
               SizedBox(
                 width: double.infinity,
-                height: 48,
                 child: ElevatedButton.icon(
                   icon: const Icon(Icons.camera_front_rounded, size: 20),
                   label: const Text(
@@ -1119,6 +1131,8 @@ class _RegisterFlowScreenState extends State<RegisterFlowScreen> {
                     backgroundColor: const Color(0xFF15803D),
                     foregroundColor: Colors.white,
                     elevation: 0,
+                    minimumSize: const Size(0, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -1129,11 +1143,12 @@ class _RegisterFlowScreenState extends State<RegisterFlowScreen> {
               const SizedBox(height: 10),
               SizedBox(
                 width: double.infinity,
-                height: 44,
                 child: OutlinedButton.icon(
                   icon: const Icon(Icons.photo_library_outlined, size: 18),
                   label: const Text('Pilih dari Galeri'),
                   style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 46),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     side: const BorderSide(color: Color(0xFF15803D), width: 1.2),
                     foregroundColor: const Color(0xFF15803D),
                     shape: RoundedRectangleBorder(
@@ -1151,7 +1166,8 @@ class _RegisterFlowScreenState extends State<RegisterFlowScreen> {
                       icon: const Icon(Icons.refresh_rounded, size: 18),
                       label: const Text('Foto Ulang'),
                       style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        minimumSize: const Size(0, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
                         side: const BorderSide(color: Color(0xFF15803D), width: 1.2),
                         foregroundColor: const Color(0xFF15803D),
                         shape: RoundedRectangleBorder(
@@ -1163,28 +1179,33 @@ class _RegisterFlowScreenState extends State<RegisterFlowScreen> {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: SizedBox(
-                      height: 48,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF15803D),
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF15803D),
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        minimumSize: const Size(0, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: _goToKonfirmasi,
+                      child: const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              'Lanjutkan',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w600, fontSize: 14),
+                            ),
                           ),
-                        ),
-                        onPressed: _goToKonfirmasi,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: const [
-                            Text('Lanjutkan',
-                                style: TextStyle(
-                                    fontWeight: FontWeight.w600, fontSize: 14)),
-                            SizedBox(width: 6),
-                            Icon(Icons.arrow_forward_rounded, size: 16),
-                          ],
-                        ),
+                          SizedBox(width: 6),
+                          Icon(Icons.arrow_forward_rounded, size: 16),
+                        ],
                       ),
                     ),
                   ),
@@ -1498,13 +1519,14 @@ class _RegisterFlowScreenState extends State<RegisterFlowScreen> {
                   final isLoading = state is AuthLoading;
                   return SizedBox(
                     width: double.infinity,
-                    height: 48,
                     child: ElevatedButton(
                       onPressed: isLoading ? null : _submit,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF15803D),
                         foregroundColor: Colors.white,
                         elevation: 0,
+                        minimumSize: const Size(0, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),

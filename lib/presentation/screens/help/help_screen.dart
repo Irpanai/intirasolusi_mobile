@@ -17,6 +17,7 @@ class HelpScreen extends StatelessWidget {
               offset: const Offset(0, -24),
               child: _buildContent(context),
             ),
+            SizedBox(height: MediaQuery.paddingOf(context).bottom),
           ],
         ),
       ),

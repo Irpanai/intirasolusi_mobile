@@ -136,7 +136,12 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                     color: AppColors.primary,
                     child: ListView.builder(
                       controller: _scrollController,
-                      padding: const EdgeInsets.all(16),
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        16,
+                        16,
+                        24 + MediaQuery.paddingOf(context).bottom,
+                      ),
                       itemCount: state.articles.length + (state.hasMore ? 1 : 0),
                       itemBuilder: (context, index) {
                         if (index == state.articles.length) {

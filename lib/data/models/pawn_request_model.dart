@@ -1,3 +1,5 @@
+import '../../core/utils/image_utils.dart';
+
 class PawnRequestModel {
   final int id;
   final String code;
@@ -25,6 +27,11 @@ class PawnRequestModel {
   final String? visitStatus;
   final String? visitStatusLabel;
   final String? assignedOfficerName;
+  final String? assignedOfficerPhotoUrl;
+  final String? assignedOfficerPhone;
+  final String? officerArrivalPhotoUrl;
+  final String? visitArrivalNotes;
+  final String? verificationSelfieUrl;
   final double? officerLatitude;
   final double? officerLongitude;
   final String? officerUpdatedAgo;
@@ -69,6 +76,11 @@ class PawnRequestModel {
     this.visitStatus,
     this.visitStatusLabel,
     this.assignedOfficerName,
+    this.assignedOfficerPhotoUrl,
+    this.assignedOfficerPhone,
+    this.officerArrivalPhotoUrl,
+    this.visitArrivalNotes,
+    this.verificationSelfieUrl,
     this.officerLatitude,
     this.officerLongitude,
     this.officerUpdatedAgo,
@@ -191,6 +203,13 @@ class PawnRequestModel {
       visitStatus: json['visit_status']?.toString(),
       visitStatusLabel: json['visit_status_label']?.toString(),
       assignedOfficerName: officerRaw is Map ? officerRaw['name']?.toString() : null,
+      assignedOfficerPhotoUrl: officerRaw is Map
+          ? ImageUtils.resolveImageUrl(officerRaw['photo_url']?.toString())
+          : null,
+      assignedOfficerPhone: officerRaw is Map ? officerRaw['phone']?.toString() : null,
+      officerArrivalPhotoUrl: ImageUtils.resolveImageUrl(json['officer_arrival_photo_url']?.toString()),
+      visitArrivalNotes: json['visit_arrival_notes']?.toString(),
+      verificationSelfieUrl: ImageUtils.resolveImageUrl(json['verification_selfie_url']?.toString()),
       officerLatitude: (officerLoc?['latitude'] as num?)?.toDouble(),
       officerLongitude: (officerLoc?['longitude'] as num?)?.toDouble(),
       officerUpdatedAgo: officerLoc?['updated_ago']?.toString(),
@@ -328,6 +347,10 @@ class PawnRequestTrackingModel {
   final double? parentBranchLatitude;
   final double? parentBranchLongitude;
   final String? officerName;
+  final String? officerPhotoUrl;
+  final String? officerPhone;
+  final String? officerArrivalPhotoUrl;
+  final String? visitArrivalNotes;
   final double? officerLatitude;
   final double? officerLongitude;
   final String? officerUpdatedAgo;
@@ -357,6 +380,10 @@ class PawnRequestTrackingModel {
     this.parentBranchLatitude,
     this.parentBranchLongitude,
     this.officerName,
+    this.officerPhotoUrl,
+    this.officerPhone,
+    this.officerArrivalPhotoUrl,
+    this.visitArrivalNotes,
     this.officerLatitude,
     this.officerLongitude,
     this.officerUpdatedAgo,
@@ -395,6 +422,12 @@ class PawnRequestTrackingModel {
       parentBranchLatitude: (parent?['latitude'] as num?)?.toDouble(),
       parentBranchLongitude: (parent?['longitude'] as num?)?.toDouble(),
       officerName: officer?['name']?.toString(),
+      officerPhotoUrl: officer != null
+          ? ImageUtils.resolveImageUrl(officer['photo_url']?.toString())
+          : null,
+      officerPhone: officer?['phone']?.toString(),
+      officerArrivalPhotoUrl: ImageUtils.resolveImageUrl(json['officer_arrival_photo_url']?.toString()),
+      visitArrivalNotes: json['visit_arrival_notes']?.toString(),
       officerLatitude: (officerLoc?['latitude'] as num?)?.toDouble(),
       officerLongitude: (officerLoc?['longitude'] as num?)?.toDouble(),
       officerUpdatedAgo: officerLoc?['updated_ago']?.toString(),

@@ -259,7 +259,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                     _buildFormCard(),
                     const SizedBox(height: 16),
                     if (_result != null) _buildResultCard(),
-                    const SizedBox(height: 32),
+                    SizedBox(height: 32 + MediaQuery.paddingOf(context).bottom),
                   ],
                 ),
               ),
@@ -556,13 +556,14 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
           // Calculate Button
           SizedBox(
             width: double.infinity,
-            height: 48,
             child: ElevatedButton(
               onPressed: _isCalculating ? null : _calculate,
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF15803D),
                 foregroundColor: Colors.white,
                 elevation: 0,
+                minimumSize: const Size(0, 48),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -576,16 +577,20 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                         valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                       ),
                     )
-                  : Row(
+                  : const Row(
                       mainAxisAlignment: MainAxisAlignment.center,
-                      children: const [
+                      children: [
                         Icon(Icons.calculate_outlined, size: 20),
                         SizedBox(width: 8),
-                        Text(
-                          'Hitung Estimasi',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
+                        Flexible(
+                          child: Text(
+                            'Hitung Estimasi',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ],
@@ -922,7 +927,6 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
           // CTA Action Button
           SizedBox(
             width: double.infinity,
-            height: 48,
             child: ElevatedButton(
               onPressed: () {
                 final authState = context.read<AuthBloc>().state;
@@ -936,18 +940,24 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                 backgroundColor: const Color(0xFF15803D),
                 foregroundColor: Colors.white,
                 elevation: 0,
+                minimumSize: const Size(0, 48),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              child: Row(
+              child: const Row(
                 mainAxisAlignment: MainAxisAlignment.center,
-                children: const [
-                  Text(
-                    'Ajukan Gadai Sekarang',
-                    style: TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w700,
+                children: [
+                  Flexible(
+                    child: Text(
+                      'Ajukan Gadai Sekarang',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                   SizedBox(width: 8),

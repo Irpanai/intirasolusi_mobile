@@ -93,6 +93,7 @@ class PawnRequestRepository {
     String? pickupSchedule,
     String? pickupNotes,
     String? notes,
+    File? verificationSelfie,
     required List<File> photos,
   }) async {
     try {
@@ -100,6 +101,9 @@ class PawnRequestRepository {
         ApiEndpoints.pawnRequests,
         files: photos,
         fieldName: 'collateral_photos[]',
+        namedFiles: {
+          if (verificationSelfie != null) 'verification_selfie': verificationSelfie,
+        },
         extraData: {
           'loan_product_id': productId,
           if (categoryId != null) 'collateral_category_id': categoryId,

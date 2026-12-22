@@ -455,9 +455,14 @@ class _ProfileCompleteScreenState extends State<ProfileCompleteScreen> {
             Expanded(
               child: SingleChildScrollView(
                 controller: _scrollController,
-                child: Transform.translate(
-                  offset: const Offset(0, -24),
-                  child: _buildFormCard(),
+                child: Column(
+                  children: [
+                    Transform.translate(
+                      offset: const Offset(0, -24),
+                      child: _buildFormCard(),
+                    ),
+                    SizedBox(height: MediaQuery.paddingOf(context).bottom),
+                  ],
                 ),
               ),
             ),

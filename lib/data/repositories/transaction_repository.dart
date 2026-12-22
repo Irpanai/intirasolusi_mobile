@@ -28,4 +28,18 @@ class TransactionRepository {
       String code) async {
     return await _remoteDataSource.getTransactionHistory(code);
   }
+
+  Future<TransactionDetailModel> signAkad(
+    String code, {
+    required String signatureBase64,
+  }) async {
+    return await _remoteDataSource.signAkad(
+      code,
+      signatureBase64: signatureBase64,
+    );
+  }
+
+  Future<String> getAkadPdfSignedUrl(String code) async {
+    return await _remoteDataSource.getAkadPdfSignedUrl(code);
+  }
 }

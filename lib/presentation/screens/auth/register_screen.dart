@@ -167,6 +167,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 offset: const Offset(0, -32),
                 child: _buildFormCard(context),
               ),
+              SizedBox(height: MediaQuery.paddingOf(context).bottom),
             ],
           ),
         ),

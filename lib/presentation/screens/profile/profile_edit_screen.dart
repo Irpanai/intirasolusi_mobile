@@ -655,11 +655,16 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                   ? const LoadingWidget(message: 'Memuat profil...')
                   : SingleChildScrollView(
                       controller: _scrollController,
-                    child: Transform.translate(
-                      offset: const Offset(0, -24),
-                      child: _buildFormCard(),
+                      child: Column(
+                        children: [
+                          Transform.translate(
+                            offset: const Offset(0, -24),
+                            child: _buildFormCard(),
+                          ),
+                          SizedBox(height: MediaQuery.paddingOf(context).bottom),
+                        ],
+                      ),
                     ),
-                  ),
             ),
           ],
         ),

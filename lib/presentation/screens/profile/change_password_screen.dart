@@ -191,7 +191,12 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           // Content
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 30),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                20,
+                16,
+                30 + MediaQuery.paddingOf(context).bottom,
+              ),
               child: Form(
                 key: _formKey,
                 child: Column(

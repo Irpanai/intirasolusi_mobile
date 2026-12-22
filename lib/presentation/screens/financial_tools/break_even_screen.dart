@@ -73,6 +73,7 @@ class _BreakEvenScreenState extends State<BreakEvenScreen> {
                 child: Column(children: [_buildFormCard(), if (_result != null) ...[const SizedBox(height: 16), _buildResultCard()]]),
               ),
             ),
+            SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom),
           ],
         ),
       ),

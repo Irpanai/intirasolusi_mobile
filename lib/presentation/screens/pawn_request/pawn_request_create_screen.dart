@@ -57,6 +57,8 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
 
   // Photos
   final List<XFile> _photos = [];
+  XFile? _verificationSelfie;
+  Uint8List? _verificationSelfieBytes;
 
   // API data
   List<ProductModel> _products = [];
@@ -358,6 +360,14 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
         setState(() => _currentStep = 2);
       }
     } else if (_currentStep == 2) {
+      if (_verificationSelfie == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Foto selfie verifikasi bersama barang wajib diambil langsung melalui kamera'),
+          ),
+        );
+        return;
+      }
       if (_photos.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Minimal upload atau ambil 1 foto barang')),
@@ -365,6 +375,31 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
         return;
       }
       setState(() => _currentStep = 3);
+    }
+  }
+
+  Future<void> _takeVerificationSelfie() async {
+    try {
+      final XFile? photo = await _picker.pickImage(
+        source: ImageSource.camera,
+        preferredCameraDevice: CameraDevice.front,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 85,
+      );
+      if (photo != null && mounted) {
+        final bytes = await photo.readAsBytes();
+        if (!mounted) return;
+        setState(() {
+          _verificationSelfie = photo;
+          _verificationSelfieBytes = bytes;
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal membuka kamera selfie: $e')),
+      );
     }
   }
 
@@ -505,6 +540,7 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
           ? _pickupNotesController.text.trim()
           : null,
       notes: _notesController.text.isNotEmpty ? _notesController.text : null,
+      verificationSelfie: _verificationSelfie != null ? File(_verificationSelfie!.path) : null,
       photos: photoFiles,
     ));
   }
@@ -919,8 +955,9 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
   }
 
   Widget _buildContent() {
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+      padding: EdgeInsets.fromLTRB(16, 14, 16, 28 + bottomInset),
       child: Column(
         children: [
           _buildStepIndicator(),
@@ -964,24 +1001,29 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
       child: Column(
         children: [
           Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1E293B),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  _currentStepCaption,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1E293B),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    _currentStepCaption,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),
-              const Spacer(),
-              if (!_isCheckingLimit)
+              if (!_isCheckingLimit) ...[
+                const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                   decoration: BoxDecoration(
@@ -1001,6 +1043,7 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
                     ),
                   ),
                 ),
+              ],
             ],
           ),
           const SizedBox(height: 14),
@@ -1141,12 +1184,14 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
                 child: Icon(icon, size: 16, color: AppColors.primary),
               ),
               const SizedBox(width: 8),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
               ),
             ],
@@ -1580,11 +1625,12 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
 
           SizedBox(
             width: double.infinity,
-            height: 48,
             child: ElevatedButton(
               onPressed: _nextStep,
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
+                minimumSize: const Size(0, 50),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
@@ -1592,11 +1638,15 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
               child: const Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    'Lanjut ke Foto Barang',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14.5,
+                  Flexible(
+                    child: Text(
+                      'Lanjut ke Foto Barang',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14.5,
+                      ),
                     ),
                   ),
                   SizedBox(width: 8),
@@ -1610,29 +1660,194 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
     );
   }
 
-  // Step 2: Photos
+  // Step 2: Photos (Selfie Verifikasi Wajib Kamera + Foto Barang)
   Widget _buildStep2() {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Header
+        // 1. Selfie Verifikasi (Wajib Kamera Langsung)
         Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: AppColors.primary.withValues(alpha: 0.1),
-            shape: BoxShape.circle,
+            color: const Color(0xFFF0FDF4),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: _verificationSelfie != null
+                  ? const Color(0xFF16A34A)
+                  : const Color(0xFFBBF7D0),
+              width: _verificationSelfie != null ? 1.5 : 1,
+            ),
           ),
-          child: Icon(
-            Icons.camera_alt,
-            size: 32,
-            color: AppColors.primary,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(7),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF15803D),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(
+                      Icons.verified_user_outlined,
+                      size: 18,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '1. Foto Selfie + Barang *',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF14532D),
+                          ),
+                        ),
+                        SizedBox(height: 1),
+                        Text(
+                          'Wajib kamera langsung • Anti tiket fiktif',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Color(0xFF15803D),
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (_verificationSelfie != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFDCFCE7),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.check_circle, size: 13, color: Color(0xFF15803D)),
+                          SizedBox(width: 4),
+                          Text(
+                            'Siap',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF15803D),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'Ambil foto selfie langsung Anda sambil memegang / memperlihatkan barang jaminan dengan jelas.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFF334155),
+                  height: 1.35,
+                ),
+              ),
+              const SizedBox(height: 12),
+              if (_verificationSelfieBytes != null) ...[
+                Stack(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Image.memory(
+                        _verificationSelfieBytes!,
+                        width: double.infinity,
+                        height: 185,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: GestureDetector(
+                        onTap: () => setState(() {
+                          _verificationSelfie = null;
+                          _verificationSelfieBytes = null;
+                        }),
+                        child: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.65),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.close, color: Colors.white, size: 16),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _takeVerificationSelfie,
+                    icon: const Icon(Icons.camera_front_rounded, size: 17),
+                    label: const Text('Ambil Ulang Selfie (Kamera)'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF15803D),
+                      side: const BorderSide(color: Color(0xFF16A34A)),
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                  ),
+                ),
+              ] else
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: _takeVerificationSelfie,
+                    icon: const Icon(Icons.camera_front_rounded, size: 19),
+                    label: const Text(
+                      'Buka Kamera Selfie Verifikasi',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF15803D),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 20),
+
+        // 2. Foto Barang Jaminan
+        Center(
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.1),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.camera_alt,
+              size: 28,
+              color: AppColors.primary,
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
         const Text(
-          'Foto Barang Jaminan',
+          '2. Foto Barang Jaminan *',
+          textAlign: TextAlign.center,
           style: TextStyle(
             fontWeight: FontWeight.w600,
-            fontSize: 16,
+            fontSize: 15.5,
           ),
         ),
         const SizedBox(height: 4),
@@ -1641,10 +1856,10 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
           textAlign: TextAlign.center,
           style: TextStyle(
             color: AppColors.textSecondary,
-            fontSize: 13,
+            fontSize: 12.5,
           ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 18),
 
         // Photo Preview Grid
         if (_photos.isNotEmpty) ...[
@@ -1857,7 +2072,7 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
               child: OutlinedButton(
                 onPressed: _prevStep,
                 style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
                   side: BorderSide(color: Colors.grey.shade300),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
@@ -1867,12 +2082,16 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(Icons.arrow_back, size: 18, color: AppColors.textPrimary),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Kembali',
-                      style: TextStyle(
-                        color: AppColors.textPrimary,
-                        fontWeight: FontWeight.w600,
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'Kembali',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
@@ -1885,22 +2104,26 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
                 onPressed: _nextStep,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
-                child: Row(
+                child: const Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Text(
-                      'Lanjut',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
+                    Flexible(
+                      child: Text(
+                        'Lanjut',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    const Icon(Icons.arrow_forward, size: 18),
+                    SizedBox(width: 6),
+                    Icon(Icons.arrow_forward, size: 18),
                   ],
                 ),
               ),
@@ -1986,7 +2209,11 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
                 'Rp ${_requestedAmountController.text}',
                 isHighlighted: true,
               ),
-              _buildSummaryItem('Jumlah Foto', '${_photos.length} foto'),
+              _buildSummaryItem(
+                'Selfie Verifikasi',
+                _verificationSelfie != null ? 'Terambil (Kamera Langsung)' : 'Belum diambil',
+              ),
+              _buildSummaryItem('Jumlah Foto Barang', '${_photos.length} foto'),
               _buildSummaryItem(
                 'Metode Layanan',
                 _serviceMethod == 'HOME_PICKUP' ? 'Jemput ke Rumah (Gratis)' : 'Datang ke Cabang',
@@ -2073,7 +2300,7 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
               child: OutlinedButton(
                 onPressed: _isSubmitting ? null : _prevStep,
                 style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
                   side: BorderSide(color: Colors.grey.shade300),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
@@ -2083,12 +2310,16 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(Icons.arrow_back, size: 18, color: _isSubmitting ? Colors.grey : AppColors.textPrimary),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Kembali',
-                      style: TextStyle(
-                        color: _isSubmitting ? Colors.grey : AppColors.textPrimary,
-                        fontWeight: FontWeight.w600,
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'Kembali',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: _isSubmitting ? Colors.grey : AppColors.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
@@ -2101,7 +2332,7 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
                 onPressed: (_agreeTerms && !_isSubmitting) ? _submitRequest : null,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -2116,15 +2347,19 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
                           valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                         ),
                       )
-                    : Row(
+                    : const Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(Icons.send, size: 18),
-                          const SizedBox(width: 8),
-                          const Text(
-                            'Kirim',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w600,
+                          Icon(Icons.send, size: 18),
+                          SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              'Kirim',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                         ],

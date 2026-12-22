@@ -145,6 +145,7 @@ class _BranchDetailScreenState extends State<BranchDetailScreen> {
             offset: const Offset(0, -24),
             child: _buildDetailCard(),
           ),
+          SizedBox(height: MediaQuery.paddingOf(context).bottom),
         ],
       ),
     );
@@ -476,7 +477,7 @@ class _BranchDetailScreenState extends State<BranchDetailScreen> {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
         decoration: BoxDecoration(
           color: isPrimary
               ? (isEnabled ? AppColors.primary : AppColors.textMuted)
@@ -499,14 +500,18 @@ class _BranchDetailScreenState extends State<BranchDetailScreen> {
                   : (isEnabled ? AppColors.primary : AppColors.textMuted),
             ),
             const SizedBox(width: 8),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: isPrimary
-                    ? Colors.white
-                    : (isEnabled ? AppColors.primary : AppColors.textMuted),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: isPrimary
+                      ? Colors.white
+                      : (isEnabled ? AppColors.primary : AppColors.textMuted),
+                ),
               ),
             ),
           ],

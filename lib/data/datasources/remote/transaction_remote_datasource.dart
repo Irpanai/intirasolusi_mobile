@@ -14,6 +14,13 @@ abstract class TransactionRemoteDataSource {
   Future<TransactionDetailModel> getTransactionDetail(String code);
 
   Future<List<TransactionHistoryModel>> getTransactionHistory(String code);
+
+  Future<TransactionDetailModel> signAkad(
+    String code, {
+    required String signatureBase64,
+  });
+
+  Future<String> getAkadPdfSignedUrl(String code);
 }
 
 class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
@@ -152,6 +159,54 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
     } catch (e) {
       if (e is ServerException) rethrow;
       throw ServerException(message: 'Terjadi kesalahan');
+    }
+  }
+
+  @override
+  Future<TransactionDetailModel> signAkad(
+    String code, {
+    required String signatureBase64,
+  }) async {
+    try {
+      final response = await _apiClient.post(
+        ApiEndpoints.transactionSignAkad(code),
+        data: {'signature_base64': signatureBase64},
+      );
+
+      if (response.statusCode == 200) {
+        return TransactionDetailModel.fromJson(response.data['data']);
+      } else {
+        throw ServerException(
+          message: response.data?['message']?.toString() ?? 'Gagal menandatangani akad',
+          statusCode: response.statusCode,
+        );
+      }
+    } catch (e) {
+      if (e is ServerException) rethrow;
+      if (e is DioException) {
+        final msg = e.response?.data?['message']?.toString() ?? e.message ?? 'Gagal menyimpan tanda tangan';
+        throw ServerException(message: msg, statusCode: e.response?.statusCode);
+      }
+      throw ServerException(message: 'Gagal menyimpan tanda tangan');
+    }
+  }
+
+  @override
+  Future<String> getAkadPdfSignedUrl(String code) async {
+    try {
+      final response = await _apiClient.get(
+        ApiEndpoints.transactionAkadPdfUrl(code),
+      );
+      if (response.statusCode == 200 && response.data['data']?['url'] != null) {
+        return response.data['data']['url'].toString();
+      }
+      throw ServerException(
+        message: 'Gagal membuat tautan PDF akad',
+        statusCode: response.statusCode,
+      );
+    } catch (e) {
+      if (e is ServerException) rethrow;
+      throw ServerException(message: 'Gagal mengunduh PDF akad');
     }
   }
 }

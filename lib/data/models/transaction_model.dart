@@ -369,6 +369,8 @@ class TransactionDetailModel extends TransactionModel {
   final String? customerPhone;
   final String? customerAddress;
   final String? foName;
+  final String? foPhotoUrl;
+  final DigitalAkadModel? digitalAkad;
   final String? collateralCategoryName;
   final String? collateralGrade;
   final List<CollateralChecklistItemModel>? collateralChecklist;
@@ -443,6 +445,8 @@ class TransactionDetailModel extends TransactionModel {
     this.customerPhone,
     this.customerAddress,
     this.foName,
+    this.foPhotoUrl,
+    this.digitalAkad,
     this.collateralCategoryName,
     this.collateralGrade,
     this.collateralChecklist,
@@ -548,6 +552,10 @@ class TransactionDetailModel extends TransactionModel {
       customerPhone: json['customer_phone']?.toString(),
       customerAddress: json['customer_address']?.toString(),
       foName: json['fo_name']?.toString(),
+      foPhotoUrl: ImageUtils.resolveImageUrl(json['fo_photo_url']?.toString()),
+      digitalAkad: json['digital_akad'] is Map
+          ? DigitalAkadModel.fromJson(Map<String, dynamic>.from(json['digital_akad'] as Map))
+          : null,
       collateralCategoryName: json['collateral_category_name']?.toString(),
       collateralGrade: json['collateral_grade']?.toString(),
       collateralChecklist: _parseChecklist(json['collateral_checklist']),
@@ -653,6 +661,32 @@ class TransactionDetailModel extends TransactionModel {
     map['collateral_photos'] = collateralPhotos?.map((e) => e.toJson()).toList();
     map['history'] = history?.map((e) => e.toJson()).toList();
     return map;
+  }
+}
+
+class DigitalAkadModel {
+  final bool isSigned;
+  final String? signedAt;
+  final String? signatureUrl;
+  final String? verificationToken;
+  final String? qrPayload;
+
+  DigitalAkadModel({
+    this.isSigned = false,
+    this.signedAt,
+    this.signatureUrl,
+    this.verificationToken,
+    this.qrPayload,
+  });
+
+  factory DigitalAkadModel.fromJson(Map<String, dynamic> json) {
+    return DigitalAkadModel(
+      isSigned: json['is_signed'] == true,
+      signedAt: json['signed_at']?.toString(),
+      signatureUrl: ImageUtils.resolveImageUrl(json['signature_url']?.toString()),
+      verificationToken: json['verification_token']?.toString(),
+      qrPayload: json['qr_payload']?.toString(),
+    );
   }
 }
 
