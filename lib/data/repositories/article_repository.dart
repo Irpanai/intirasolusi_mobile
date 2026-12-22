@@ -86,6 +86,6 @@ class ArticleRepository {
         }
       }
     } catch (_) {}
-    return ['Investasi', 'Keuangan', 'Syariah', 'Bisnis', 'Edukasi'];
+    return ['Investasi', 'Keuangan', 'Bisnis', 'Edukasi'];
   }
 }

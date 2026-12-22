@@ -59,6 +59,7 @@ class BranchModel {
   final double? longitude;
   final String? operatingHours;
   final bool isActive;
+  final bool supportsHomePickup;
   final double? distance;
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -82,6 +83,7 @@ class BranchModel {
     this.longitude,
     this.operatingHours,
     this.isActive = true,
+    this.supportsHomePickup = false,
     this.distance,
     this.createdAt,
     this.updatedAt,
@@ -89,16 +91,25 @@ class BranchModel {
 
   factory BranchModel.fromJson(Map<String, dynamic> json) {
     final branchType = json['branch_type']?.toString() ?? 'BRANCH';
+    final code = json['code'] as String;
+    final name = json['name'] as String;
+    final isHeadOffice = json['is_head_office'] == true || branchType == 'HEAD_OFFICE';
+    final isActive = json['is_active'] as bool? ?? true;
+    final supportsHomePickup = json['supports_home_pickup'] is bool
+        ? json['supports_home_pickup'] as bool
+        : (isActive &&
+            !isHeadOffice &&
+            (code.toUpperCase() == 'BJM-001' || name.toUpperCase().contains('CEMPAKA RAYA')));
     final parentRaw = json['parent_branch'];
     final childrenRaw = json['child_branches'];
 
     return BranchModel(
       id: json['id'] as int,
-      code: json['code'] as String,
-      name: json['name'] as String,
+      code: code,
+      name: name,
       branchType: branchType,
       branchTypeLabel: json['branch_type_label']?.toString(),
-      isHeadOffice: json['is_head_office'] == true || branchType == 'HEAD_OFFICE',
+      isHeadOffice: isHeadOffice,
       parentId: (json['parent_id'] as num?)?.toInt(),
       parentBranch: parentRaw is Map<String, dynamic>
           ? BranchSummaryModel.fromJson(parentRaw)
@@ -117,7 +128,8 @@ class BranchModel {
       latitude: (json['latitude'] as num?)?.toDouble(),
       longitude: (json['longitude'] as num?)?.toDouble(),
       operatingHours: json['operating_hours'] as String?,
-      isActive: json['is_active'] as bool? ?? true,
+      isActive: isActive,
+      supportsHomePickup: supportsHomePickup,
       distance: (json['distance'] as num?)?.toDouble(),
       createdAt: json['created_at'] != null
           ? DateTime.parse(json['created_at'] as String)
@@ -148,6 +160,7 @@ class BranchModel {
       'longitude': longitude,
       'operating_hours': operatingHours,
       'is_active': isActive,
+      'supports_home_pickup': supportsHomePickup,
       'distance': distance,
       'created_at': createdAt?.toIso8601String(),
       'updated_at': updatedAt?.toIso8601String(),

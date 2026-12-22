@@ -1085,7 +1085,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          isSharia ? 'Akad Syariah Resmi' : 'Gadai Resmi & Aman',
+                          isSharia ? 'Akad Gadai Resmi' : 'Gadai Resmi & Aman',
                           style: const TextStyle(
                             fontSize: 11,
                             color: Color(0xFF15803D),
@@ -1111,7 +1111,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                   ),
                 ),
                 child: Text(
-                  isSharia ? 'SYARIAH' : 'KONVENSIONAL',
+                  isSharia ? 'AKAD TIER' : 'REGULER',
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.bold,

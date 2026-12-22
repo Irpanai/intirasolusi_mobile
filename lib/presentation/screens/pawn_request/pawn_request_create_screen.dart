@@ -7,6 +7,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import '../../../config/theme/app_colors.dart';
+import '../../../core/constants/app_constants.dart';
 import '../../../core/widgets/app_input_styles.dart';
 import '../../../data/models/product_model.dart';
 import '../../../data/models/branch_model.dart';
@@ -236,10 +237,11 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
         }
       } catch (_) {}
 
-      // Cari cabang terdekat yang memiliki koordinat
+      // Untuk sementara layanan Jemput ke Rumah hanya dilayani oleh KC Cempaka Raya
+      final pickupBranches = _pickupEligibleBranches;
       BranchModel? nearestBranch;
       double? nearestDist;
-      for (final b in _branches) {
+      for (final b in pickupBranches) {
         if (b.latitude != null && b.longitude != null) {
           final dist = Geolocator.distanceBetween(
                 position.latitude,
@@ -254,6 +256,7 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
           }
         }
       }
+      nearestBranch ??= pickupBranches.firstOrNull;
 
       if (!mounted) return;
       setState(() {
@@ -346,15 +349,28 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
 
           if (_selectedBranchId != null) {
             final branch = _branches.where((b) => b.id == _selectedBranchId).firstOrNull;
+            if (branch != null && !branch.supportsHomePickup) {
+              _showValueLimitAlert(
+                'Cabang Belum Melayani Jemput',
+                'Untuk sementara waktu, layanan Jemput ke Rumah hanya tersedia melalui KC Cempaka Raya.',
+              );
+              return;
+            }
             final dist = branch != null ? _distanceToBranchKm(branch) : null;
             if (dist != null && dist > 15.0) {
               _showValueLimitAlert(
                 'Di Luar Radius Jemput',
                 'Lokasi penjemputan berjarak ${dist.toStringAsFixed(1)} km dari ${branch!.name} '
-                    '(maksimal radius layanan jemput 15 km). Pilih cabang lain yang lebih dekat atau gunakan metode Datang ke Cabang.',
+                    '(maksimal radius layanan jemput 15 km). Gunakan metode Datang ke Cabang.',
               );
               return;
             }
+          } else {
+            _showValueLimitAlert(
+              'Cabang Jemput Belum Tersedia',
+              'Untuk sementara waktu layanan Jemput ke Rumah hanya dilayani melalui KC Cempaka Raya.',
+            );
+            return;
           }
         }
         setState(() => _currentStep = 2);
@@ -368,9 +384,13 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
         );
         return;
       }
-      if (_photos.isEmpty) {
+      if (_photos.length < AppConstants.minPhotos) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Minimal upload atau ambil 1 foto barang')),
+          const SnackBar(
+            content: Text(
+              'Minimal upload atau ambil ${AppConstants.minPhotos} foto barang dari segala sisi (depan, belakang, kiri, kanan / atas)',
+            ),
+          ),
         );
         return;
       }
@@ -410,9 +430,9 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
   }
 
   Future<void> _pickPhotos() async {
-    if (_photos.length >= 5) {
+    if (_photos.length >= AppConstants.maxPhotos) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Maksimal 5 foto')),
+        const SnackBar(content: Text('Maksimal ${AppConstants.maxPhotos} foto barang')),
       );
       return;
     }
@@ -424,7 +444,7 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
     );
 
     if (images.isNotEmpty && mounted) {
-      final remaining = 5 - _photos.length;
+      final remaining = AppConstants.maxPhotos - _photos.length;
       setState(() {
         _photos.addAll(images.take(remaining));
       });
@@ -432,9 +452,9 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
   }
 
   Future<void> _takePhoto() async {
-    if (_photos.length >= 5) {
+    if (_photos.length >= AppConstants.maxPhotos) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Maksimal 5 foto')),
+        const SnackBar(content: Text('Maksimal ${AppConstants.maxPhotos} foto barang')),
       );
       return;
     }
@@ -443,14 +463,14 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
       context,
       MaterialPageRoute(
         builder: (_) => MultiCameraCaptureScreen(
-          maxPhotos: 5,
+          maxPhotos: AppConstants.maxPhotos,
           existingCount: _photos.length,
         ),
       ),
     );
 
     if (captured != null && captured.isNotEmpty && mounted) {
-      final remaining = 5 - _photos.length;
+      final remaining = AppConstants.maxPhotos - _photos.length;
       setState(() {
         _photos.addAll(captured.take(remaining));
       });
@@ -803,6 +823,9 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
     return category?.name ?? '-';
   }
 
+  List<BranchModel> get _pickupEligibleBranches =>
+      _branches.where((b) => b.supportsHomePickup).toList();
+
   String _getBranchName(int? id) {
     if (id == null) return 'Tidak dipilih';
     final branch = _branches.where((b) => b.id == id).firstOrNull;
@@ -818,6 +841,9 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
             _products = state.products;
             _categories = state.categories;
             _branches = state.branches;
+            if (_serviceMethod == 'HOME_PICKUP') {
+              _selectedBranchId = _pickupEligibleBranches.firstOrNull?.id;
+            }
           });
         } else if (state is PawnRequestSubmitSuccess) {
           setState(() => _isSubmitting = false);
@@ -1407,7 +1433,7 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
                     child: _buildServiceOptionCard(
                       value: 'HOME_PICKUP',
                       title: 'Jemput ke Rumah',
-                      subtitle: 'Gratis • Maks. 15 km',
+                      subtitle: 'KC Cempaka Raya • ≤15 km',
                       icon: Icons.delivery_dining_outlined,
                     ),
                   ),
@@ -1576,39 +1602,65 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
                 const SizedBox(height: 12),
               ],
 
-              _buildLabel(_serviceMethod == 'HOME_PICKUP' ? 'Cabang Terdekat / Pelaksana' : 'Cabang Preferensi'),
+              _buildLabel(
+                _serviceMethod == 'HOME_PICKUP' ? 'Cabang Pelaksana Jemput' : 'Cabang Preferensi',
+                required: _serviceMethod == 'HOME_PICKUP',
+              ),
               const SizedBox(height: 6),
-              DropdownButtonFormField<int>(
-                key: ValueKey('branch_$_selectedBranchId'),
-                initialValue: _selectedBranchId,
-                decoration: _inputDecoration('Pilih Cabang (Opsional)'),
-                isExpanded: true,
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 13.5,
-                ),
-                items: _branches.map((b) {
-                  final dist = _distanceToBranchKm(b);
-                  final label = dist != null
-                      ? '${b.name} (${dist.toStringAsFixed(1)} km)'
-                      : b.name;
-                  return DropdownMenuItem(
-                    value: b.id,
-                    child: Text(
-                      label,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: AppColors.textPrimary),
+              Builder(
+                builder: (context) {
+                  final branchOptions = _serviceMethod == 'HOME_PICKUP'
+                      ? _pickupEligibleBranches
+                      : _branches;
+                  final validBranchId = branchOptions.any((b) => b.id == _selectedBranchId)
+                      ? _selectedBranchId
+                      : (_serviceMethod == 'HOME_PICKUP' ? branchOptions.firstOrNull?.id : null);
+
+                  return DropdownButtonFormField<int>(
+                    key: ValueKey('branch_${_serviceMethod}_$validBranchId'),
+                    initialValue: validBranchId,
+                    decoration: _inputDecoration(
+                      _serviceMethod == 'HOME_PICKUP'
+                          ? 'KC Cempaka Raya'
+                          : 'Pilih Cabang (Opsional)',
                     ),
+                    isExpanded: true,
+                    style: const TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 13.5,
+                    ),
+                    items: branchOptions.map((b) {
+                      final dist = _distanceToBranchKm(b);
+                      final label = dist != null
+                          ? '${b.name} (${dist.toStringAsFixed(1)} km)'
+                          : b.name;
+                      return DropdownMenuItem(
+                        value: b.id,
+                        child: Text(
+                          label,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: AppColors.textPrimary),
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: _serviceMethod == 'HOME_PICKUP' && branchOptions.length <= 1
+                        ? null
+                        : (value) => setState(() => _selectedBranchId = value),
                   );
-                }).toList(),
-                onChanged: (value) => setState(() => _selectedBranchId = value),
+                },
               ),
               const SizedBox(height: 4),
               Text(
                 _serviceMethod == 'HOME_PICKUP'
-                    ? 'Radius maksimal layanan jemput ke rumah adalah 15 km dari cabang'
+                    ? 'Untuk sementara waktu, layanan Jemput ke Rumah hanya dilayani oleh KC Cempaka Raya (maksimal radius 15 km)'
                     : 'Cabang yang ingin Anda kunjungi untuk proses gadai',
-                style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                style: TextStyle(
+                  fontSize: 11,
+                  color: _serviceMethod == 'HOME_PICKUP'
+                      ? const Color(0xFF15803D)
+                      : AppColors.textMuted,
+                  fontWeight: _serviceMethod == 'HOME_PICKUP' ? FontWeight.w500 : FontWeight.normal,
+                ),
               ),
               const SizedBox(height: 12),
 
@@ -1852,7 +1904,7 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
         ),
         const SizedBox(height: 4),
         Text(
-          'Upload dari galeri atau foto langsung multi-foto via kamera',
+          'Minimal ${AppConstants.minPhotos} foto dari segala sisi (depan, belakang, kiri, kanan / atas), maks ${AppConstants.maxPhotos}',
           textAlign: TextAlign.center,
           style: TextStyle(
             color: AppColors.textSecondary,
@@ -1911,7 +1963,7 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
         ],
 
         // Upload Galeri + Kamera Multi-Foto
-        if (_photos.length < 5) ...[
+        if (_photos.length < AppConstants.maxPhotos) ...[
           Row(
             children: [
               Expanded(
@@ -2023,10 +2075,11 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
         ],
 
         Text(
-          'Minimal 1 foto, maksimal 5 foto (${_photos.length}/5 • JPG/PNG max 5MB)',
+          'Minimal ${AppConstants.minPhotos} foto, maksimal ${AppConstants.maxPhotos} foto (${_photos.length}/${AppConstants.maxPhotos} • JPG/PNG max 5MB)',
           style: TextStyle(
             fontSize: 11,
-            color: AppColors.textMuted,
+            color: _photos.length >= AppConstants.minPhotos ? AppColors.success : AppColors.textMuted,
+            fontWeight: _photos.length >= AppConstants.minPhotos ? FontWeight.w600 : FontWeight.normal,
           ),
         ),
         const SizedBox(height: 20),
@@ -2047,7 +2100,7 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
                   Icon(Icons.lightbulb, color: Colors.blue.shade700, size: 18),
                   const SizedBox(width: 8),
                   Text(
-                    'Tips foto yang baik:',
+                    'Panduan 4–8 foto barang:',
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
                       color: Colors.blue.shade800,
@@ -2056,10 +2109,9 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
                 ],
               ),
               const SizedBox(height: 8),
-              _buildTip('Foto dengan pencahayaan yang cukup'),
-              _buildTip('Foto dari berbagai sisi'),
-              _buildTip('Pastikan foto tidak blur'),
-              _buildTip('Sertakan foto cap/merk jika ada'),
+              _buildTip('Foto barang dari segala sisi: depan, belakang, kiri, kanan, dan atas'),
+              _buildTip('Pastikan pencahayaan terang dan barang terlihat jelas tanpa blur'),
+              _buildTip('Sertakan foto kelengkapan, label/merk, atau nomor seri jika ada'),
             ],
           ),
         ),
@@ -2417,7 +2469,12 @@ class _PawnRequestCreateScreenState extends State<PawnRequestCreateScreen> {
     final isSelected = _serviceMethod == value;
     return GestureDetector(
       onTap: () {
-        setState(() => _serviceMethod = value);
+        setState(() {
+          _serviceMethod = value;
+          if (value == 'HOME_PICKUP') {
+            _selectedBranchId = _pickupEligibleBranches.firstOrNull?.id;
+          }
+        });
         if (value == 'HOME_PICKUP' && _pickupLatitude == null && !_isGettingLocation) {
           _fetchPickupLocation();
         }

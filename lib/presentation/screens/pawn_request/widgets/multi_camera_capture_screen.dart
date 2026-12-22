@@ -13,7 +13,7 @@ class MultiCameraCaptureScreen extends StatefulWidget {
 
   const MultiCameraCaptureScreen({
     super.key,
-    this.maxPhotos = 5,
+    this.maxPhotos = 8,
     this.existingCount = 0,
   });
 

@@ -364,23 +364,6 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      if (product.isSharia)
-                        Container(
-                          margin: const EdgeInsets.only(left: 6),
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFDCFCE7),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: const Text(
-                            'Syariah',
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF15803D),
-                            ),
-                          ),
-                        ),
                     ],
                   ),
                 );
@@ -766,7 +749,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        _selectedProduct?.isSharia == true ? 'Syariah' : 'Konvensional',
+                        _selectedProduct?.isSharia == true ? 'Skema Tier' : 'Reguler',
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 10.5,

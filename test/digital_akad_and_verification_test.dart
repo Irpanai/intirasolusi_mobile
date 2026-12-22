@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intirasolusi_app/config/theme/app_theme.dart';
+import 'package:intirasolusi_app/core/constants/app_constants.dart';
 import 'package:intirasolusi_app/core/widgets/app_button.dart';
 import 'package:intirasolusi_app/data/models/branch_model.dart';
 import 'package:intirasolusi_app/data/models/pawn_request_model.dart';
@@ -44,8 +45,16 @@ class _FakeVerificationRepository extends PawnRequestRepository {
       BranchModel.fromJson({
         'id': 1,
         'name': 'KC PERDAGANGAN',
+        'code': 'BJM-002',
+        'is_active': true,
+        'supports_home_pickup': false,
+      }),
+      BranchModel.fromJson({
+        'id': 2,
+        'name': 'KC CEMPAKA RAYA',
         'code': 'BJM-001',
         'is_active': true,
+        'supports_home_pickup': true,
       }),
     ];
   }
@@ -246,5 +255,52 @@ void main() {
     await tester.pump();
 
     expect(find.text('Simpan & Lanjutkan Verifikasi'), findsOneWidget);
+  });
+
+  test('AppConstants enforces min 4 and max 8 photos & BranchModel restricts home pickup to Cempaka Raya', () {
+    expect(AppConstants.minPhotos, equals(4));
+    expect(AppConstants.maxPhotos, equals(8));
+
+    final cempaka = BranchModel.fromJson({
+      'id': 2,
+      'code': 'BJM-001',
+      'name': 'KC CEMPAKA RAYA',
+      'is_active': true,
+    });
+    final perdag = BranchModel.fromJson({
+      'id': 3,
+      'code': 'BJM-002',
+      'name': 'KC PERDAGANGAN',
+      'is_active': true,
+    });
+
+    expect(cempaka.supportsHomePickup, isTrue);
+    expect(perdag.supportsHomePickup, isFalse);
+  });
+
+  testWidgets('PawnRequestCreateScreen selects KC Cempaka Raya when Jemput ke Rumah is chosen', (tester) async {
+    final repo = _FakeVerificationRepository();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: BlocProvider<PawnRequestBloc>(
+          create: (_) => PawnRequestBloc(repository: repo),
+          child: const PawnRequestCreateScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    await tester.ensureVisible(find.text('Jemput ke Rumah'));
+    await tester.tap(find.text('Jemput ke Rumah'));
+    await tester.pump();
+
+    expect(
+      find.text('Untuk sementara waktu, layanan Jemput ke Rumah hanya dilayani oleh KC Cempaka Raya (maksimal radius 15 km)'),
+      findsOneWidget,
+    );
+    expect(find.text('KC CEMPAKA RAYA'), findsOneWidget);
   });
 }

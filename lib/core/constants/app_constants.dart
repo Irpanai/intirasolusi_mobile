@@ -12,7 +12,8 @@ class AppConstants {
 
   // File Upload
   static const int maxFileSize = 5 * 1024 * 1024; // 5MB
-  static const int maxPhotos = 5;
+  static const int minPhotos = 4;
+  static const int maxPhotos = 8;
   static const List<String> allowedImageExtensions = ['jpg', 'jpeg', 'png'];
 
   // Date Formats

@@ -263,7 +263,7 @@ class CalculatorRepository {
       dueDate: dueDate,
       productName: product.name,
       note: product.isSharia 
-          ? 'Pembiayaan syariah dengan akad sesuai ketentuan syariah.'
+          ? 'Pembiayaan gadai resmi sesuai skema tier yang berlaku.'
           : 'Nilai aktual dapat berbeda tergantung hasil taksiran.',
     );
   }

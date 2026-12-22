@@ -24,7 +24,6 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
   List<String> _categories = [
     'Investasi',
     'Keuangan',
-    'Syariah',
     'Bisnis',
     'Edukasi',
   ];
