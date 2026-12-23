@@ -1073,12 +1073,16 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
                             children: [
                               Icon(Icons.verified_rounded, size: 15, color: Color(0xFF15803D)),
                               SizedBox(width: 4),
-                              Text(
-                                'Foto Verifikasi Petugas Tiba',
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFF14532D),
+                              Expanded(
+                                child: Text(
+                                  'Foto Verifikasi Petugas Tiba',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF14532D),
+                                  ),
                                 ),
                               ),
                             ],
