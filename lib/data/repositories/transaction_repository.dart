@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import '../datasources/remote/transaction_remote_datasource.dart';
 import '../models/transaction_model.dart';
 
@@ -41,5 +42,9 @@ class TransactionRepository {
 
   Future<String> getAkadPdfSignedUrl(String code) async {
     return await _remoteDataSource.getAkadPdfSignedUrl(code);
+  }
+
+  Future<Uint8List> downloadAkadPdfBytes(String code) async {
+    return await _remoteDataSource.downloadAkadPdfBytes(code);
   }
 }

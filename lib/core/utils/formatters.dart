@@ -47,6 +47,17 @@ class Formatters {
     }
   }
 
+  /// Menghitung selisih hari kalender dari hari ini (atau [referenceDate]) ke [dateString]
+  /// tanpa terpotong jam saat ini, sehingga jatuh tempo 14 hari ke depan selalu terbaca 14 hari lagi.
+  static int? calendarDaysUntil(String? dateString, {DateTime? referenceDate}) {
+    final parsed = parseDate(dateString);
+    if (parsed == null) return null;
+    final now = referenceDate ?? DateTime.now();
+    final targetDay = DateTime(parsed.year, parsed.month, parsed.day);
+    final today = DateTime(now.year, now.month, now.day);
+    return targetDay.difference(today).inDays;
+  }
+
   // Relative time (e.g., "2 jam yang lalu")
   static String relativeTime(DateTime dateTime) {
     final now = DateTime.now();

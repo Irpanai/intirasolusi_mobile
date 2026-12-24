@@ -3,6 +3,7 @@ import '../../core/network/api_client.dart';
 import '../../core/constants/api_endpoints.dart';
 import '../../core/errors/exceptions.dart';
 import '../../core/services/cache_service.dart';
+import '../../core/utils/formatters.dart';
 import '../../core/utils/image_utils.dart';
 
 class DashboardData {
@@ -277,19 +278,37 @@ class ActiveTransaction {
     // Get formatted string
     String formatted = json['loan_amount_formatted'] ?? '';
     
+    final String? dueDateStr = json['due_date']?.toString();
+    final int? rawDaysUntilDue = json['days_until_due'] is int
+        ? json['days_until_due'] as int
+        : int.tryParse(json['days_until_due']?.toString() ?? '');
+    final int? resolvedDaysUntilDue =
+        Formatters.calendarDaysUntil(dueDateStr) ?? rawDaysUntilDue;
+    final bool resolvedIsOverdue =
+        json['status']?.toString().toUpperCase() == 'OVERDUE' ||
+            (resolvedDaysUntilDue != null
+                ? resolvedDaysUntilDue < 0
+                : json['is_overdue'] == true);
+
     return ActiveTransaction(
       code: json['transaction_code'] ?? json['request_code'] ?? '',
       collateralName: json['collateral_name'] ?? '',
       loanAmount: amount,
       loanAmountFormatted: formatted,
-      dueDate: json['due_date']?.toString(),
-      daysUntilDue: json['days_until_due'] is int ? json['days_until_due'] : null,
-      isOverdue: json['is_overdue'] == true || json['status']?.toString().toUpperCase() == 'OVERDUE',
+      dueDate: dueDateStr,
+      daysUntilDue: resolvedDaysUntilDue,
+      isOverdue: resolvedIsOverdue,
       status: json['status']?.toString(),
       daysOverdue: json['days_overdue'] is int
           ? json['days_overdue']
-          : int.tryParse(json['days_overdue']?.toString() ?? ''),
-      isDueSoonH3: json['is_due_soon_h3'] == true,
+          : (int.tryParse(json['days_overdue']?.toString() ?? '') ??
+              (resolvedDaysUntilDue != null && resolvedDaysUntilDue < 0
+                  ? -resolvedDaysUntilDue
+                  : null)),
+      isDueSoonH3: (resolvedDaysUntilDue != null &&
+              resolvedDaysUntilDue <= 3 &&
+              resolvedDaysUntilDue >= 0) ||
+          (resolvedDaysUntilDue == null && json['is_due_soon_h3'] == true),
       isAuctionReady: json['is_auction_ready'] == true ||
           json['status']?.toString().toUpperCase() == 'AUCTION_READY',
       isAuctioned: json['is_auctioned'] == true ||

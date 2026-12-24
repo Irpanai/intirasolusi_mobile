@@ -1,3 +1,4 @@
+import '../../core/utils/formatters.dart';
 import '../../core/utils/image_utils.dart';
 
 class TransactionProductModel {
@@ -187,8 +188,7 @@ class TransactionModel {
     final transactionDateFormatted = json['transaction_date_formatted'] ?? json['start_date_formatted'];
     
     final String statusStr = status?.toString() ?? 'unknown';
-    final bool activeLifecycle = isActiveLifecycleStatus(statusStr);
-    final int? parsedDaysUntilDue = _parseInt(json['days_until_due']);
+    final due = resolveDueLifecycle(json, statusStr);
 
     return TransactionModel(
       id: id is int ? id : (int.tryParse(id?.toString() ?? '') ?? 0),
@@ -209,19 +209,14 @@ class TransactionModel {
       transactionDateFormatted: transactionDateFormatted?.toString(),
       dueDate: json['due_date']?.toString(),
       dueDateFormatted: json['due_date_formatted']?.toString(),
-      daysUntilDue: activeLifecycle ? parsedDaysUntilDue : null,
-      isOverdue: activeLifecycle &&
-          (json['is_overdue'] == true || statusStr.toUpperCase() == 'OVERDUE'),
+      daysUntilDue: due.daysUntilDue,
+      isOverdue: due.isOverdue,
       extensionCount: _parseInt(json['extension_count']) ?? 0,
       akadNumber: (json['akad_number']?.toString().replaceFirst(RegExp(r'^SBG-'), '')) ?? json['transaction_code']?.toString(),
       akadType: json['akad_type']?.toString(),
       isSharia: json['is_sharia'] == true || json['product']?['is_sharia'] == true,
-      daysOverdue: activeLifecycle ? _parseInt(json['days_overdue']) : null,
-      isDueSoonH3: activeLifecycle &&
-          (json['is_due_soon_h3'] == true ||
-              (parsedDaysUntilDue != null &&
-                  parsedDaysUntilDue <= 3 &&
-                  parsedDaysUntilDue >= 0)),
+      daysOverdue: due.daysOverdue,
+      isDueSoonH3: due.isDueSoonH3,
       auctionDate: json['auction_date']?.toString(),
       auctionDateFormatted: json['auction_date_formatted']?.toString(),
       isAuctionReady: json['is_auction_ready'] == true ||
@@ -230,6 +225,37 @@ class TransactionModel {
           statusStr.toUpperCase() == 'AUCTIONED',
       photoUrl: ImageUtils.resolveImageUrl(json['photo_url']?.toString() ?? json['collateral_photo']?.toString()),
       photoThumbUrl: ImageUtils.resolveImageUrl(json['photo_thumb_url']?.toString() ?? json['thumb_url']?.toString()),
+    );
+  }
+
+  static ({int? daysUntilDue, int? daysOverdue, bool isOverdue, bool isDueSoonH3}) resolveDueLifecycle(
+    Map<String, dynamic> json,
+    String statusStr,
+  ) {
+    final bool activeLifecycle = isActiveLifecycleStatus(statusStr);
+    if (!activeLifecycle) {
+      return (daysUntilDue: null, daysOverdue: null, isOverdue: false, isDueSoonH3: false);
+    }
+
+    final String? dueDateStr = json['due_date']?.toString();
+    final int? daysUntilDue =
+        Formatters.calendarDaysUntil(dueDateStr) ?? _parseInt(json['days_until_due']);
+    final int? rawDaysOverdue = _parseInt(json['days_overdue']);
+    final bool isOverdue = statusStr.toUpperCase() == 'OVERDUE' ||
+        (daysUntilDue != null ? daysUntilDue < 0 : json['is_overdue'] == true);
+    final int daysOverdue = (rawDaysOverdue != null && rawDaysOverdue > 0)
+        ? rawDaysOverdue
+        : (daysUntilDue != null && daysUntilDue < 0 ? -daysUntilDue : 0);
+    final bool isDueSoonH3 = (daysUntilDue != null &&
+            daysUntilDue <= 3 &&
+            daysUntilDue >= 0) ||
+        (daysUntilDue == null && json['is_due_soon_h3'] == true);
+
+    return (
+      daysUntilDue: daysUntilDue,
+      daysOverdue: daysOverdue,
+      isOverdue: isOverdue,
+      isDueSoonH3: isDueSoonH3,
     );
   }
 
@@ -474,8 +500,7 @@ class TransactionDetailModel extends TransactionModel {
     final transactionCode = json['transaction_code'];
     final status = json['status'];
     final String statusStr = status?.toString() ?? 'unknown';
-    final bool activeLifecycle = TransactionModel.isActiveLifecycleStatus(statusStr);
-    final int? parsedDaysUntilDue = TransactionModel._parseInt(json['days_until_due']);
+    final due = TransactionModel.resolveDueLifecycle(json, statusStr);
     
     // Handle product with alternative field names (product or loan_product)
     final productData = json['product'] ?? json['loan_product'];
@@ -510,19 +535,14 @@ class TransactionDetailModel extends TransactionModel {
       transactionDateFormatted: transactionDateFormatted?.toString(),
       dueDate: json['due_date']?.toString(),
       dueDateFormatted: json['due_date_formatted']?.toString(),
-      daysUntilDue: activeLifecycle ? parsedDaysUntilDue : null,
-      isOverdue: activeLifecycle &&
-          (json['is_overdue'] == true || statusStr.toUpperCase() == 'OVERDUE'),
+      daysUntilDue: due.daysUntilDue,
+      isOverdue: due.isOverdue,
       extensionCount: TransactionModel._parseInt(json['extension_count']) ?? 0,
       akadNumber: (json['akad_number']?.toString().replaceFirst(RegExp(r'^SBG-'), '')) ?? json['transaction_code']?.toString(),
       akadType: json['akad_type']?.toString(),
       isSharia: json['is_sharia'] == true || json['product']?['is_sharia'] == true,
-      daysOverdue: activeLifecycle ? TransactionModel._parseInt(json['days_overdue']) : null,
-      isDueSoonH3: activeLifecycle &&
-          (json['is_due_soon_h3'] == true ||
-              (parsedDaysUntilDue != null &&
-                  parsedDaysUntilDue <= 3 &&
-                  parsedDaysUntilDue >= 0)),
+      daysOverdue: due.daysOverdue,
+      isDueSoonH3: due.isDueSoonH3,
       auctionDate: json['auction_date']?.toString(),
       auctionDateFormatted: json['auction_date_formatted']?.toString(),
       isAuctionReady: json['is_auction_ready'] == true ||

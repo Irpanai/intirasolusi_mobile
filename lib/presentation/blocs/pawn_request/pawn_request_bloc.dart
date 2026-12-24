@@ -39,11 +39,12 @@ class PawnRequestLoadList extends PawnRequestEvent {
 
 class PawnRequestLoadDetail extends PawnRequestEvent {
   final String code;
+  final bool silent;
 
-  PawnRequestLoadDetail({required this.code});
+  PawnRequestLoadDetail({required this.code, this.silent = false});
 
   @override
-  List<Object?> get props => [code];
+  List<Object?> get props => [code, silent];
 }
 
 class SubmitPawnRequest extends PawnRequestEvent {
@@ -265,13 +266,17 @@ class PawnRequestBloc extends Bloc<PawnRequestEvent, PawnRequestState> {
     PawnRequestLoadDetail event,
     Emitter<PawnRequestState> emit,
   ) async {
-    emit(PawnRequestLoading());
+    if (!event.silent || state is! PawnRequestDetailLoaded) {
+      emit(PawnRequestLoading());
+    }
 
     try {
       final request = await _repository.getPawnRequestDetail(event.code);
       emit(PawnRequestDetailLoaded(request: request));
     } catch (e) {
-      emit(PawnRequestError(message: 'Gagal memuat detail pengajuan'));
+      if (!event.silent || state is! PawnRequestDetailLoaded) {
+        emit(PawnRequestError(message: 'Gagal memuat detail pengajuan'));
+      }
     }
   }
 

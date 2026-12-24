@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/constants/api_endpoints.dart';
@@ -21,6 +22,8 @@ abstract class TransactionRemoteDataSource {
   });
 
   Future<String> getAkadPdfSignedUrl(String code);
+
+  Future<Uint8List> downloadAkadPdfBytes(String code);
 }
 
 class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
@@ -206,6 +209,47 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
       );
     } catch (e) {
       if (e is ServerException) rethrow;
+      throw ServerException(message: 'Gagal mengunduh PDF akad');
+    }
+  }
+
+  @override
+  Future<Uint8List> downloadAkadPdfBytes(String code) async {
+    try {
+      final response = await _apiClient.dio.get<List<int>>(
+        ApiEndpoints.transactionAkadPdf(code),
+        options: Options(
+          responseType: ResponseType.bytes,
+          headers: {'Accept': 'application/pdf'},
+        ),
+      );
+
+      final raw = response.data;
+      if (response.statusCode == 200 && raw != null && raw.isNotEmpty) {
+        final bytes = Uint8List.fromList(raw);
+        // Pastikan payload benar-benar berkas PDF (%PDF)
+        final isPdfHeader = bytes.length >= 4 &&
+            bytes[0] == 0x25 &&
+            bytes[1] == 0x50 &&
+            bytes[2] == 0x44 &&
+            bytes[3] == 0x46;
+        if (isPdfHeader) {
+          return bytes;
+        }
+      }
+
+      throw ServerException(
+        message: 'File PDF akad tidak valid atau kosong',
+        statusCode: response.statusCode,
+      );
+    } catch (e) {
+      if (e is ServerException) rethrow;
+      if (e is DioException) {
+        throw ServerException(
+          message: 'Gagal mengunduh PDF akad (HTTP ${e.response?.statusCode ?? '-'})',
+          statusCode: e.response?.statusCode,
+        );
+      }
       throw ServerException(message: 'Gagal mengunduh PDF akad');
     }
   }

@@ -29,47 +29,71 @@ class PawnRequestDetailScreen extends StatefulWidget {
   State<PawnRequestDetailScreen> createState() => _PawnRequestDetailScreenState();
 }
 
-class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
+class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen>
+    with WidgetsBindingObserver {
   late final PawnRequestRepository _trackingRepo =
       widget.trackingRepository ?? PawnRequestRepository();
   final GlobalKey _trackingSectionKey = GlobalKey();
   PawnRequestTrackingModel? _tracking;
-  Timer? _trackingTimer;
+  Timer? _autoRefreshTimer;
   bool _isRefreshingTracking = false;
   bool _didAutoScrollTracking = false;
+  bool _canAutoRefresh = false;
+  bool _isActiveHomePickup = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     context.read<PawnRequestBloc>().add(PawnRequestLoadDetail(code: widget.requestCode));
   }
 
   @override
   void dispose() {
-    _trackingTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _autoRefreshTimer?.cancel();
     super.dispose();
   }
 
-  void _ensureTrackingPolling(PawnRequestModel request) {
-    if (!request.isHomePickup) return;
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted && _canAutoRefresh) {
+      _refreshNow();
+    }
+  }
+
+  void _refreshNow() {
+    if (!mounted) return;
+    context.read<PawnRequestBloc>().add(
+          PawnRequestLoadDetail(code: widget.requestCode, silent: true),
+        );
+    if (_isActiveHomePickup) {
+      _fetchTracking(widget.requestCode);
+    }
+  }
+
+  void _ensureAutoRefresh(PawnRequestModel request) {
     final st = request.status.toUpperCase();
-    final isTrackable = st == 'APPROVED' ||
+    final isActiveStatus = st == 'APPROVED' ||
         st == 'REVIEWING' ||
         st == 'PENDING' ||
         st == 'DOCUMENT_REQUIRED';
 
-    if (_tracking == null && !_isRefreshingTracking) {
+    _canAutoRefresh = isActiveStatus;
+    _isActiveHomePickup = request.isHomePickup;
+
+    if (request.isHomePickup && _tracking == null && !_isRefreshingTracking) {
       _fetchTracking(request.code);
     }
 
-    if (!isTrackable) {
-      _trackingTimer?.cancel();
-      _trackingTimer = null;
+    if (!isActiveStatus) {
+      _autoRefreshTimer?.cancel();
+      _autoRefreshTimer = null;
       return;
     }
 
-    _trackingTimer ??= Timer.periodic(const Duration(seconds: 8), (_) {
-      if (mounted) _fetchTracking(request.code);
+    _autoRefreshTimer ??= Timer.periodic(const Duration(seconds: 8), (_) {
+      if (mounted) _refreshNow();
     });
   }
 
@@ -171,7 +195,7 @@ class _PawnRequestDetailScreenState extends State<PawnRequestDetailScreen> {
           if (state is PawnRequestDetailLoaded) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (!mounted) return;
-              _ensureTrackingPolling(state.request);
+              _ensureAutoRefresh(state.request);
               if (widget.focusTracking && !_didAutoScrollTracking && state.request.isHomePickup) {
                 _didAutoScrollTracking = true;
                 _scrollToTrackingSection();

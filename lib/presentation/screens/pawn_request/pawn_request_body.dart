@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../blocs/pawn_request/pawn_request_bloc.dart';
@@ -18,6 +19,7 @@ class PawnRequestBody extends StatefulWidget {
 }
 
 class _PawnRequestBodyState extends State<PawnRequestBody> {
+  Timer? _autoRefreshTimer;
   String _selectedFilter = 'all';
   final List<FilterTab> _filters = [
     const FilterTab(id: 'all', label: 'Semua'),
@@ -32,6 +34,32 @@ class _PawnRequestBodyState extends State<PawnRequestBody> {
   void initState() {
     super.initState();
     _loadRequests();
+  }
+
+  @override
+  void dispose() {
+    _autoRefreshTimer?.cancel();
+    super.dispose();
+  }
+
+  void _ensureListAutoRefresh(List<PawnRequestModel> requests) {
+    final hasActive = requests.any((r) {
+      final st = r.status.toUpperCase();
+      return st == 'PENDING' ||
+          st == 'REVIEWING' ||
+          st == 'DOCUMENT_REQUIRED' ||
+          st == 'APPROVED';
+    });
+
+    if (!hasActive) {
+      _autoRefreshTimer?.cancel();
+      _autoRefreshTimer = null;
+      return;
+    }
+
+    _autoRefreshTimer ??= Timer.periodic(const Duration(seconds: 12), (_) {
+      if (mounted) _loadRequests(silent: true);
+    });
   }
 
   void _loadRequests({bool silent = false}) {
@@ -82,6 +110,9 @@ class _PawnRequestBodyState extends State<PawnRequestBody> {
               }
 
               if (state is PawnRequestListLoaded) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) _ensureListAutoRefresh(state.requests);
+                });
                 if (state.requests.isEmpty) {
                   return RefreshIndicator(
                     onRefresh: () async {

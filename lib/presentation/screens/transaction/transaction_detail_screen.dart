@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:barcode_widget/barcode_widget.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../blocs/transaction/transaction_bloc.dart';
 import '../../../config/theme/app_colors.dart';
 import '../../../core/widgets/loading_widget.dart';
@@ -12,6 +11,7 @@ import '../../../core/widgets/error_widget.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/image_utils.dart';
+import '../../../core/utils/pdf_download_helper.dart';
 import '../../../core/widgets/app_network_image.dart';
 import '../../../core/widgets/osm_map_widget.dart';
 import '../../../data/models/transaction_model.dart';
@@ -45,13 +45,35 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
     if (_isDownloadingPdf) return;
     setState(() => _isDownloadingPdf = true);
     try {
-      final url = await _transactionRepository.getAkadPdfSignedUrl(tx.transactionCode);
-      final uri = Uri.parse(url);
-      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!launched && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Tidak dapat membuka pengunduh PDF')),
-        );
+      final pdfBytes = await _transactionRepository.downloadAkadPdfBytes(tx.transactionCode);
+      final safeCode = tx.transactionCode.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+      final saved = await PdfDownloadHelper.saveAndOpenPdf(
+        fileName: 'Akad_Gadai_Digital_$safeCode.pdf',
+        bytes: pdfBytes,
+      );
+
+      if (context.mounted) {
+        final message = saved.opened
+            ? 'PDF disimpan di ${saved.displayPath}'
+            : 'PDF tersimpan di ${saved.displayPath}. Buka melalui aplikasi File / PDF viewer di HP Anda.';
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(message),
+              backgroundColor: AppColors.success,
+              behavior: SnackBarBehavior.floating,
+              action: saved.contentUri != null
+                  ? SnackBarAction(
+                      label: 'Buka',
+                      textColor: Colors.white,
+                      onPressed: () {
+                        PdfDownloadHelper.openSavedPdf(saved.contentUri!);
+                      },
+                    )
+                  : null,
+            ),
+          );
       }
     } catch (e) {
       if (context.mounted) {
