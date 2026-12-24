@@ -94,6 +94,12 @@ flutter {
     source = "../.."
 }
 
+configurations.configureEach {
+    // Avoid duplicate FirebaseInstanceIdReceiver pulled in transitively by
+    // com.google.mlkit:linkfirebase (via google_mlkit_object_detection / ktp_extractor)
+    exclude(group = "com.google.firebase", module = "firebase-iid")
+}
+
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
