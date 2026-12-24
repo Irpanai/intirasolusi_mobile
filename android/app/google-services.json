@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "213398568428",
+    "project_id": "gaspol-5b269",
+    "storage_bucket": "gaspol-5b269.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:213398568428:android:6b4ba95fd18a51f19554c9",
+        "android_client_info": {
+          "package_name": "com.gadaiintira.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBMRsW7XtaxEQ92LR9e1aJAIOCNROh6QAY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

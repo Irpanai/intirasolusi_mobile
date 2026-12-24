@@ -10,6 +10,7 @@ abstract class AuthRemoteDataSource {
   Future<Map<String, dynamic>> login({
     required String email,
     required String password,
+    String? fcmToken,
   });
 
   Future<Map<String, dynamic>> register({
@@ -19,6 +20,7 @@ abstract class AuthRemoteDataSource {
     required String password,
     String? nik,
     File? ktpImage,
+    String? fcmToken,
   });
 
   Future<Map<String, dynamic>> registerWithKtp({
@@ -40,13 +42,14 @@ abstract class AuthRemoteDataSource {
     String? maritalStatus,
     String? occupation,
     String? phone,
+    String? fcmToken,
   });
 
   Future<UserModel> getCurrentUser();
 
   Future<UserModel> getProfile();
 
-  Future<void> logout();
+  Future<void> logout({String? fcmToken});
 
   Future<UserModel> updateProfile(Map<String, dynamic> data);
 
@@ -67,6 +70,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   Future<Map<String, dynamic>> login({
     required String email,
     required String password,
+    String? fcmToken,
   }) async {
     try {
       final response = await _apiClient.post(
@@ -74,6 +78,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         data: {
           'email': email,
           'password': password,
+          if (fcmToken != null && fcmToken.isNotEmpty) 'fcm_token': fcmToken,
         },
       );
 
@@ -101,6 +106,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     required String password,
     String? nik,
     File? ktpImage,
+    String? fcmToken,
   }) async {
     try {
       // If ktpImage is provided, use multipart form
@@ -113,6 +119,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
           'password_confirmation': password,
           'agree_terms': true,
           if (nik != null) 'nik': nik,
+          if (fcmToken != null && fcmToken.isNotEmpty) 'fcm_token': fcmToken,
           'ktp_image': await MultipartFile.fromFile(
             ktpImage.path,
             filename: 'ktp_${DateTime.now().millisecondsSinceEpoch}.jpg',
@@ -150,6 +157,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
           'password_confirmation': password,
           'agree_terms': true,
           if (nik != null) 'nik': nik,
+          if (fcmToken != null && fcmToken.isNotEmpty) 'fcm_token': fcmToken,
         },
       );
 
@@ -190,6 +198,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     String? maritalStatus,
     String? occupation,
     String? phone,
+    String? fcmToken,
   }) async {
     try {
       final formData = FormData.fromMap({
@@ -210,6 +219,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         if (maritalStatus != null) 'marital_status': maritalStatus,
         if (occupation != null) 'occupation': occupation,
         if (phone != null) 'phone': phone,
+        if (fcmToken != null && fcmToken.isNotEmpty) 'fcm_token': fcmToken,
         'agree_terms': true,
         'ktp_image': await MultipartFile.fromFile(
           ktpImage.path,
@@ -325,9 +335,14 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   }
 
   @override
-  Future<void> logout() async {
+  Future<void> logout({String? fcmToken}) async {
     try {
-      await _apiClient.post(ApiEndpoints.logout);
+      await _apiClient.post(
+        ApiEndpoints.logout,
+        data: (fcmToken != null && fcmToken.isNotEmpty)
+            ? {'fcm_token': fcmToken}
+            : null,
+      );
     } catch (e) {
       // Ignore logout errors, still clear local cache
     }

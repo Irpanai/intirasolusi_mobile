@@ -14,6 +14,12 @@ class ApiEndpoints {
   // Dashboard
   static const String dashboard = '/dashboard';
 
+  // Push Token & In-App Notifications
+  static const String fcmToken = '/fcm-token';
+  static const String notifications = '/notifications';
+  static String notificationRead(int id) => '/notifications/$id/read';
+  static const String notificationsReadAll = '/notifications/read-all';
+
   // Profile
   static const String profile = '/profile';
   static const String changePassword = '/profile/change-password';

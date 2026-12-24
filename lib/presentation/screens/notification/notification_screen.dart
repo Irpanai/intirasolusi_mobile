@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../config/theme/app_colors.dart';
 import '../../../config/routes/app_routes.dart';
 import '../../../data/repositories/dashboard_repository.dart';
+import '../../../data/repositories/notification_repository.dart';
 
 enum NotificationCategory { all, transaction, pawnRequest, account }
 
@@ -10,6 +12,8 @@ enum NotificationType { danger, warning, success, info }
 
 class NotificationItem {
   final String id;
+  final int? serverId;
+  final String? serverType;
   final String title;
   final String message;
   final NotificationType type;
@@ -21,6 +25,8 @@ class NotificationItem {
 
   const NotificationItem({
     required this.id,
+    this.serverId,
+    this.serverType,
     required this.title,
     required this.message,
     required this.type,
@@ -34,6 +40,8 @@ class NotificationItem {
   NotificationItem copyWith({bool? isRead}) {
     return NotificationItem(
       id: id,
+      serverId: serverId,
+      serverType: serverType,
       title: title,
       message: message,
       type: type,
@@ -57,9 +65,11 @@ class NotificationScreen extends StatefulWidget {
 
 class _NotificationScreenState extends State<NotificationScreen> {
   final DashboardRepository _repository = DashboardRepository();
+  final NotificationRepository _notificationRepository = NotificationRepository();
   static const String _readKey = 'gaspol_read_notifications_v1';
 
   DashboardData? _dashboardData;
+  List<AppNotificationModel> _serverNotifications = [];
   bool _isLoading = false;
   Set<String> _readIds = {};
   NotificationCategory _selectedCategory = NotificationCategory.all;
@@ -73,8 +83,26 @@ class _NotificationScreenState extends State<NotificationScreen> {
 
   Future<void> _initData() async {
     await _loadReadStatus();
+    _fetchServerNotifications();
     if (_dashboardData == null) {
       await _fetchDashboardData(forceRefresh: false);
+    }
+  }
+
+  Future<void> _fetchServerNotifications() async {
+    try {
+      final result = await _notificationRepository.getNotifications();
+      if (!mounted) return;
+      setState(() {
+        _serverNotifications = result.items;
+        for (final item in result.items) {
+          if (item.isRead) {
+            _readIds.add('server_${item.id}');
+          }
+        }
+      });
+    } catch (_) {
+      // Safe fallback when offline or unauthenticated.
     }
   }
 
@@ -124,12 +152,15 @@ class _NotificationScreenState extends State<NotificationScreen> {
     }
   }
 
-  void _markAsRead(String id) {
-    if (!_readIds.contains(id)) {
+  void _markAsRead(NotificationItem notif) {
+    if (!_readIds.contains(notif.id)) {
       setState(() {
-        _readIds.add(id);
+        _readIds.add(notif.id);
       });
       _saveReadStatus();
+    }
+    if (notif.serverId != null) {
+      _notificationRepository.markAsRead(notif.serverId!).catchError((_) {});
     }
   }
 
@@ -141,6 +172,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
       }
     });
     _saveReadStatus();
+    if (_serverNotifications.isNotEmpty) {
+      _notificationRepository.markAllAsRead().catchError((_) {});
+    }
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -151,8 +185,79 @@ class _NotificationScreenState extends State<NotificationScreen> {
     );
   }
 
+  String _formatRelativeTime(DateTime? dt) {
+    if (dt == null) return 'Baru saja';
+    final diff = DateTime.now().difference(dt.toLocal());
+    if (diff.inMinutes < 1) return 'Baru saja';
+    if (diff.inMinutes < 60) return '${diff.inMinutes} mnt lalu';
+    if (diff.inHours < 24) return '${diff.inHours} jam lalu';
+    if (diff.inDays < 7) return '${diff.inDays} hari lalu';
+    return DateFormat('dd MMM yyyy').format(dt.toLocal());
+  }
+
   List<NotificationItem> _generateNotifications() {
     final List<NotificationItem> items = [];
+
+    // 0. Server-persisted FCM / app_notifications
+    for (final n in _serverNotifications) {
+      final id = 'server_${n.id}';
+      NotificationType type = NotificationType.info;
+      NotificationCategory category = NotificationCategory.account;
+      String? actionLabel;
+
+      switch (n.type) {
+        case 'registered':
+          type = NotificationType.success;
+          category = NotificationCategory.account;
+          actionLabel = n.route != null ? 'Buka Beranda' : null;
+          break;
+        case 'transaction_active':
+          type = NotificationType.success;
+          category = NotificationCategory.transaction;
+          actionLabel = n.route != null ? 'Lihat Akad' : null;
+          break;
+        case 'repayment_full':
+          type = NotificationType.success;
+          category = NotificationCategory.transaction;
+          actionLabel = n.route != null ? 'Lihat Transaksi' : null;
+          break;
+        case 'repayment_partial':
+          type = NotificationType.info;
+          category = NotificationCategory.transaction;
+          actionLabel = n.route != null ? 'Lihat Transaksi' : null;
+          break;
+        case 'due_h3':
+          type = NotificationType.warning;
+          category = NotificationCategory.transaction;
+          actionLabel = n.route != null ? 'Lihat Akad' : null;
+          break;
+        case 'due_h0':
+        case 'due_h1':
+          type = NotificationType.danger;
+          category = NotificationCategory.transaction;
+          actionLabel = n.route != null ? 'Tebus / Perpanjang' : null;
+          break;
+        default:
+          actionLabel = n.route != null ? 'Lihat Detail' : null;
+      }
+
+      items.add(
+        NotificationItem(
+          id: id,
+          serverId: n.id,
+          serverType: n.type,
+          title: n.title,
+          message: n.body,
+          type: type,
+          category: category,
+          timeAgo: _formatRelativeTime(n.createdAt),
+          actionRoute: n.route,
+          actionLabel: actionLabel,
+          isRead: n.isRead || _readIds.contains(id),
+        ),
+      );
+    }
+
     final data = _dashboardData;
 
     if (data != null) {
@@ -434,7 +539,12 @@ class _NotificationScreenState extends State<NotificationScreen> {
           Expanded(
             child: RefreshIndicator(
               color: AppColors.primary,
-              onRefresh: () => _fetchDashboardData(forceRefresh: true),
+              onRefresh: () async {
+                await Future.wait([
+                  _fetchServerNotifications(),
+                  _fetchDashboardData(forceRefresh: true),
+                ]);
+              },
               child: _isLoading && _dashboardData == null
                   ? const Center(
                       child: CircularProgressIndicator(color: AppColors.primary),
@@ -676,7 +786,42 @@ class _NotificationScreenState extends State<NotificationScreen> {
     final String titleUpper = notif.title.toUpperCase();
     final String idLower = notif.id.toLowerCase();
 
-    if (idLower.startsWith('auction_ready') ||
+    if (notif.serverType == 'registered') {
+      iconColor = const Color(0xFF10B981);
+      iconBg = const Color(0xFFD1FAE5);
+      icon = Icons.celebration_rounded;
+      badgeText = 'SELAMAT DATANG';
+    } else if (notif.serverType == 'transaction_active') {
+      iconColor = const Color(0xFF15803D);
+      iconBg = const Color(0xFFDCFCE7);
+      icon = Icons.verified_rounded;
+      badgeText = 'AKAD AKTIF';
+    } else if (notif.serverType == 'repayment_full') {
+      iconColor = const Color(0xFF10B981);
+      iconBg = const Color(0xFFD1FAE5);
+      icon = Icons.check_circle_rounded;
+      badgeText = 'LUNAS';
+    } else if (notif.serverType == 'repayment_partial') {
+      iconColor = const Color(0xFF0284C7);
+      iconBg = const Color(0xFFE0F2FE);
+      icon = Icons.payments_rounded;
+      badgeText = 'CICILAN';
+    } else if (notif.serverType == 'due_h3') {
+      iconColor = const Color(0xFFD97706);
+      iconBg = const Color(0xFFFEF3C7);
+      icon = Icons.notifications_active_rounded;
+      badgeText = 'PENGINGAT H-3';
+    } else if (notif.serverType == 'due_h0') {
+      iconColor = const Color(0xFFEF4444);
+      iconBg = const Color(0xFFFEE2E2);
+      icon = Icons.event_busy_rounded;
+      badgeText = 'JATUH TEMPO';
+    } else if (notif.serverType == 'due_h1') {
+      iconColor = const Color(0xFFDC2626);
+      iconBg = const Color(0xFFFEE2E2);
+      icon = Icons.warning_rounded;
+      badgeText = 'LEWAT TEMPO';
+    } else if (idLower.startsWith('auction_ready') ||
         titleUpper.contains('SIAP LELANG') ||
         titleUpper.contains('SIAP DILELANG')) {
       iconColor = const Color(0xFFDC2626);
@@ -729,7 +874,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
 
     return GestureDetector(
       onTap: () {
-        _markAsRead(notif.id);
+        _markAsRead(notif);
         _showDetailBottomSheet(context, notif, icon, iconColor, iconBg, badgeText);
       },
       child: AnimatedContainer(

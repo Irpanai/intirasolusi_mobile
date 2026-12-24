@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'config/app_config.dart';
+import 'core/services/fcm_service.dart';
 import 'app.dart';
 
 void main() async {
@@ -13,6 +14,9 @@ void main() async {
   // Set environment from dart-define (defaults to staging: https://test.gadaiintira.com/api)
   const envString = String.fromEnvironment('ENV', defaultValue: 'staging');
   AppConfig.setFromString(envString);
+
+  // Initialize FCM push notifications (safe no-op if google-services.json not present yet)
+  await FcmService.instance.initialize();
 
   // Set preferred orientations
   await SystemChrome.setPreferredOrientations([

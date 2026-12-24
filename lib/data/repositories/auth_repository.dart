@@ -4,6 +4,7 @@ import '../datasources/local/auth_local_datasource.dart';
 import '../datasources/remote/auth_remote_datasource.dart';
 import '../../core/errors/exceptions.dart';
 import '../../core/services/cache_service.dart';
+import '../../core/services/fcm_service.dart';
 
 class AuthRepository {
   final AuthRemoteDataSource _remoteDataSource;
@@ -20,9 +21,11 @@ class AuthRepository {
     required String password,
   }) async {
     try {
+      final fcmToken = await FcmService.instance.getToken();
       final response = await _remoteDataSource.login(
         email: email,
         password: password,
+        fcmToken: fcmToken,
       );
 
       final token = response['data']['token'] as String;
@@ -36,6 +39,7 @@ class AuthRepository {
       
       final user = UserModel.fromJson(userData);
       await _localDataSource.cacheUser(user);
+      FcmService.instance.syncTokenToServer(tokenOverride: fcmToken);
 
       return AuthResult(
         success: true,
@@ -67,6 +71,7 @@ class AuthRepository {
     File? ktpImage,
   }) async {
     try {
+      final fcmToken = await FcmService.instance.getToken();
       final response = await _remoteDataSource.register(
         name: name,
         email: email,
@@ -74,6 +79,7 @@ class AuthRepository {
         password: password,
         nik: nik,
         ktpImage: ktpImage,
+        fcmToken: fcmToken,
       );
 
       final token = response['data']['token'] as String;
@@ -87,6 +93,7 @@ class AuthRepository {
       
       final user = UserModel.fromJson(userData);
       await _localDataSource.cacheUser(user);
+      FcmService.instance.syncTokenToServer(tokenOverride: fcmToken);
 
       return AuthResult(
         success: true,
@@ -130,6 +137,7 @@ class AuthRepository {
     String? phone,
   }) async {
     try {
+      final fcmToken = await FcmService.instance.getToken();
       final response = await _remoteDataSource.registerWithKtp(
         email: email,
         password: password,
@@ -149,6 +157,7 @@ class AuthRepository {
         maritalStatus: maritalStatus,
         occupation: occupation,
         phone: phone,
+        fcmToken: fcmToken,
       );
 
       final token = response['data']['token'] as String;
@@ -162,6 +171,7 @@ class AuthRepository {
       
       final user = UserModel.fromJson(userData);
       await _localDataSource.cacheUser(user);
+      FcmService.instance.syncTokenToServer(tokenOverride: fcmToken);
 
       return AuthResult(
         success: true,
@@ -215,7 +225,8 @@ class AuthRepository {
   }
 
   Future<void> logout() async {
-    await _remoteDataSource.logout();
+    final fcmToken = await FcmService.instance.getToken();
+    await _remoteDataSource.logout(fcmToken: fcmToken);
     await _localDataSource.clearCache();
     await CacheService.instance.clearAll();
   }

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:video_player/video_player.dart';
+import '../../../core/services/fcm_service.dart';
 import '../../blocs/auth/auth_bloc.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -94,7 +95,9 @@ class _SplashScreenState extends State<SplashScreen> {
 
     if (state is AuthAuthenticated) {
       debugPrint('SplashScreen: authenticated user found, navigate to dashboard');
+      FcmService.instance.syncTokenToServer();
       _navigate('/dashboard');
+      FcmService.instance.consumePendingRoute();
     } else {
       debugPrint('SplashScreen: unauthenticated, navigate directly to login');
       _navigate('/login');

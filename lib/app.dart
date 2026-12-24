@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'config/theme/app_theme.dart';
 import 'config/routes/app_routes.dart';
+import 'core/services/fcm_service.dart';
 import 'presentation/blocs/auth/auth_bloc.dart';
 import 'presentation/blocs/dashboard/dashboard_bloc.dart';
 import 'presentation/blocs/transaction/transaction_bloc.dart';
@@ -42,6 +43,7 @@ class IntiraApp extends StatelessWidget {
           }
         },
         child: MaterialApp(
+          navigatorKey: FcmService.navigatorKey,
           title: 'GASPOL by INTIRA',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light,
