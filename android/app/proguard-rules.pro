@@ -39,3 +39,6 @@
 # TensorFlow Lite (ktp_extractor / ML models)
 -keep class org.tensorflow.** { *; }
 -dontwarn org.tensorflow.**
+
+# Legacy FirebaseInstanceId referenced optionally by ML Kit linkfirebase
+-dontwarn com.google.firebase.iid.FirebaseInstanceId
